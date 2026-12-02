@@ -9,12 +9,21 @@ import { View } from './view.js';          // the game area's size (it may be dr
 
 const _v = new THREE.Vector3();
 // radar dot per enemy type (the on-screen boxes use the matching CSS classes in index.html)
+// "Aim at the gold ring" under the lead ring: a run with plenty of shots and not one hit means the player is
+// shooting at the plane instead of where it will be (peer feedback 2026-12). Training already says this once, but
+// only on the first launch. Not in versus or as a co-op guest: there the other side decides hits, so shotsHit
+// stays 0 however well you aim.
+export function aimHintDue({ shots = 0, hits = 0, versus = false, guest = false } = {}) {
+  return !versus && !guest && hits === 0 && shots >= CFG.gun.aimHintShots;
+}
+
 const RADAR_COLOR = { boss: '#ff6ad5', fighter: '#ff6a5a', drone: '#ff3b3b', bomber: '#ffb35a', ace: '#f5f5f5', carrier: '#66ccff' };
 
 export class HUD {
   constructor() {
     this.$ = id => document.getElementById(id);
     this.lead = this.$('lead');
+    this.aimHintEl = this.$('aimHint');
     this.markers = this.$('markers');
     this.radar = this.$('radar');
     this.rctx = this.radar.getContext('2d');
@@ -33,7 +42,7 @@ export class HUD {
   }
 
   update(dt, ctx) {
-    const { plane, enemies, camera, target, leadPoint, score, best, wave, drops = [], mates = [], foes = [], incoming = [] } = ctx;
+    const { plane, enemies, camera, target, leadPoint, score, best, wave, drops = [], mates = [], foes = [], incoming = [], aimHint = false } = ctx;
 
     // --- text area ---
     this.$('hp').style.width = Math.max(0, (plane.hp / plane.maxHp) * 100) + '%';
@@ -75,6 +84,12 @@ export class HUD {
         this.lead.style.top = s.y + 'px';
       } else this.lead.style.display = 'none';
     } else this.lead.style.display = 'none';
+    // the aim hint rides just under the ring, only while the ring is on screen
+    if (this.aimHintEl) {
+      const show = aimHint && this.lead.style.display === 'block';
+      this.aimHintEl.style.display = show ? 'block' : 'none';
+      if (show) { this.aimHintEl.style.left = this.lead.style.left; this.aimHintEl.style.top = this.lead.style.top; }
+    }
 
     // Low-altitude warning: flashing red text when too close to the ground. Terrain is a silent killer: no health bar, one touch and you're dead.
     const clearance = plane.pos.y - heightAt(plane.pos.x, plane.pos.z);

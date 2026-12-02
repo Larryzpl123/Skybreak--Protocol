@@ -4,7 +4,7 @@
 
 import { deserialize } from './blueprint.js';
 
-const LETTER = { core: 'c', structure: 's', wing: 'w', prop: 'p', jet: 'j', cannon: 'k', pylon: 'm', armor: 'a' };
+export const LETTER = { core: 'c', structure: 's', wing: 'w', prop: 'p', jet: 'j', cannon: 'k', pylon: 'm', armor: 'a' };
 const TYPE = Object.fromEntries(Object.entries(LETTER).map(([t, l]) => [l, t]));
 const PREFIX = 'SKY1.';
 
@@ -28,10 +28,36 @@ export function planeToCode(bp) {
   return PREFIX + b64.enc(`${name}|${bp.parts.length}|${parts}`);      // the count catches a code that was cut short
 }
 
-// a code, or a whole link containing one -> { ok: true, bp } or { ok: false, reason }
+// A plain parts list, "c0,0,0;w1,0,0;w-1,0,0;...": the board's parts text, and what the "Build with AI" prompt
+// (aiprompt.js) asks a chat AI to answer with. A chat AI cannot be trusted to write base64, so it never has to.
+// Parts are picked out of the text wherever they are, so a code block, spaces, capital letters, words around the
+// list, or line breaks lost when pasting into a one-line box all do no harm.
+// -> null if the text holds no parts at all, else { ok: true, bp } or { ok: false, reason }
+const PART_TOKEN = /(?<![A-Za-z])([cswpjkma])(-?\d+),\s*(-?\d+),\s*(-?\d+)/gi;
+export function partsListToPlane(text, name = 'AI plane') {
+  const toks = [...String(text || '').matchAll(PART_TOKEN)];
+  if (!toks.length) return null;
+  if (toks.length > 400) return { ok: false, reason: `Too many parts (${toks.length}; 400 at most)` };
+  const parts = [], seen = new Set();
+  for (const t of toks) {
+    const [x, y, z] = [t[2], t[3], t[4]].map(Number);
+    const k = `${x},${y},${z}`;
+    if (seen.has(k)) return { ok: false, reason: `Two parts in the same cell (${k}). Each cell holds one part.` };
+    seen.add(k);
+    parts.push([TYPE[t[1].toLowerCase()], x, y, z]);
+  }
+  const cores = parts.filter(p => p[0] === 'core').length;
+  if (cores !== 1) return { ok: false, reason: cores ? `The list has ${cores} Cores (c). A plane needs exactly one.` : 'The list has no Core (c). A plane needs exactly one.' };
+  // the normal save checks; a part outside even the Creative area is the only thing they can still drop here
+  const bp = deserialize(JSON.stringify({ v: 1, name, parts }));
+  if (bp.parts.length !== parts.length) return { ok: false, reason: 'Some parts are far outside the build area.' };
+  return { ok: true, bp };
+}
+
+// a code, a whole link containing one, or a plain parts list -> { ok: true, bp } or { ok: false, reason }
 export function codeToPlane(text) {
   const m = String(text || '').match(/SKY1\.([A-Za-z0-9_-]+)/);
-  if (!m) return { ok: false, reason: 'That is not a plane code (it starts with SKY1.)' };
+  if (!m) return partsListToPlane(text) || { ok: false, reason: 'That is not a plane code (it starts with SKY1.)' };
   let raw;
   try { raw = b64.dec(m[1]); } catch { return { ok: false, reason: 'The plane code is damaged (copy all of it)' }; }
   const damaged = { ok: false, reason: 'The plane code is damaged or cut short (copy all of it)' };

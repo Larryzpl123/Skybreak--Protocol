@@ -5,7 +5,7 @@ export const CFG = {
 
   // Build id: the self-check in index.html compares against this. A mismatch means the browser is running stale cached JS.
   // Whenever the code changes, bump this AND __EXPECT_BUILD in index.html.
-  build: '2026-11-16b',
+  build: '2026-12-02b',
 
 
   // ---------- Online leaderboard ----------
@@ -74,6 +74,7 @@ export const CFG = {
 
   // ---------- Cannon ----------
   gun: {
+    aimHintShots: 30,    // a run with this many shots and no hit shows "Aim at the gold ring" under the ring (peer feedback 2026-12: a player kept aiming at the plane itself)
     damage: 16,          // 12→16
     speed: 900,
     cooldown: 0.09,      // seconds

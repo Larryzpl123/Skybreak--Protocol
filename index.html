@@ -63,6 +63,9 @@
   #lead{position:absolute;display:none;width:34px;height:34px;margin:-17px 0 0 -17px;
     border:2px solid var(--gold);border-radius:50%;
     box-shadow:0 0 12px rgba(255,216,77,.55)}
+  /* shown under the lead ring after a run of misses (hud.js aimHintDue) */
+  #aimHint{position:absolute;display:none;transform:translate(-50%,24px);white-space:nowrap;pointer-events:none;
+    font-size:13px;font-weight:700;letter-spacing:.02em;color:var(--gold);text-shadow:0 1px 3px rgba(0,0,0,.85)}
   #lead:after{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--gold);opacity:.8}
 
   /* enemy markers / off-screen arrows */
@@ -189,6 +192,9 @@
   #hgShareIn{flex:1;font:12.5px ui-monospace,Menlo,monospace;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.07);
     color:var(--ink);border:1px solid rgba(120,200,230,.3)}
   #hgShareMsg{font-size:12.5px;margin-top:8px;min-height:16px;color:var(--accent)} #hgShareMsg.bad{color:var(--warn)}
+  #hgAiIn{width:100%;height:72px;margin-top:10px;box-sizing:border-box;resize:vertical;font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--ink);
+    background:rgba(255,255,255,.07);border:1px solid rgba(120,200,230,.3);border-radius:8px;padding:8px;word-break:break-all}
+  #hgAiMsg{font-size:12.5px;margin-top:8px;min-height:16px;color:var(--accent)} #hgAiMsg.bad{color:var(--warn)}
   .coopQuick{width:100%;padding:12px;font-size:15px;text-align:left;line-height:1.35}
   .coopQuick small{display:block;font-size:11.5px;color:var(--dim);font-weight:400}
   #coopOnline{font-size:12px;color:var(--accent);margin:6px 0 2px;min-height:15px}
@@ -448,7 +454,7 @@
     background:rgba(255,255,255,.07);color:var(--ink);border:1px solid rgba(120,200,230,.2)}
   .hgSel option{background:#16202b;color:var(--ink)}
   .hgMineBtns{display:flex;gap:5px;margin-top:6px}
-  .hgMineBtns .hgBtn{flex:1;padding:5px 4px;font-size:11.5px}
+  .hgMineBtns .hgBtn{flex:1 1 auto;padding:5px 4px;font-size:11.5px;white-space:nowrap}
   #hgSaveWhere{margin-top:7px;font-size:11px;color:var(--dim);line-height:1.45}
   .hgGo{display:flex;gap:10px;align-items:center}
   #hgRandom{font:inherit;font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:8px;
@@ -489,6 +495,7 @@
 <div id="hud">
   <div id="cross"></div><div id="crossH"></div>
   <div id="lead"></div>
+  <div id="aimHint">Aim at the gold ring, not the plane</div>
   <div id="mslWarn">MISSILE<small id="mslDist"></small></div>
   <div id="mslArrow"></div>
   <div id="markers"></div>
@@ -670,6 +677,9 @@
     <div class="hgMineBtns">
       <button id="hgShareBtn" class="hgBtn" title="Send this plane to a friend as a link">&#128279; Share / import plane</button>
     </div>
+    <div class="hgMineBtns">
+      <button id="hgAiBtn" class="hgBtn" title="Have a chat AI (ChatGPT, Claude...) design a plane from your description">&#129302; Build with AI</button>
+    </div>
     <div id="hgSaveWhere"></div>
     <button id="hgRunsBtn" class="hgBtn" style="width:100%;margin-top:8px" title="Your last 20 runs as text, for balancing">&#128203; Copy stats</button>
   </div>
@@ -790,6 +800,18 @@
     <div class="hgTipBtns"><button id="hgShareClose" class="hgBtn">Close</button></div>
   </div>
 
+  <div id="hgAiBox" class="hgModal" style="width:min(540px,90cqw)">
+    <div class="hgHead">&#129302; BUILD WITH AI</div>
+    <div class="shNote">1. Copy the prompt and paste it into a chat AI (ChatGPT, Claude...).<br>
+      2. At the end of it, describe the plane you want.<br>
+      3. Paste the AI's parts list below and press Load. If the hangar says the plane needs fixing, paste that message back to the AI.</div>
+    <div class="shRow"><button id="hgAiPrompt" class="hgBtn on">Copy AI prompt</button></div>
+    <textarea id="hgAiIn" spellcheck="false" autocomplete="off" placeholder="Paste the AI's answer here (c0,0,0;w1,0,0;...)"></textarea>
+    <div class="shRow"><button id="hgAiLoad" class="hgBtn">Load</button></div>
+    <div id="hgAiMsg"></div>
+    <div class="hgTipBtns"><button id="hgAiClose" class="hgBtn">Close</button></div>
+  </div>
+
   <div id="hgCoopBox" class="hgModal" style="width:min(480px,86cqw)">
     <div class="hgHead">&#128101; MULTIPLAYER <span class="hgSub">2 to 4 players</span></div>
     <div id="coopMenu">
@@ -852,7 +874,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-11-16b';
+  window.__EXPECT_BUILD = '2026-12-02b';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.
@@ -906,7 +928,7 @@
   (function () {
     var MODULES = ['main', 'config', 'terrain', 'plane', 'weapons', 'enemies', 'waves', 'hud', 'hangar',
                    'parts', 'spec', 'partMesh', 'struts', 'pick', 'blueprint', 'save', 'powerups', 'tutorial', 'leaderboard', 'weather', 'maps', 'touch',
-                   'net', 'coop', 'lobby', 'view', 'versus', 'share', 'ladder', 'autopilot', 'planetest', 'duel', 'rand', 'quality', 'sound', 'effects', 'sky'];
+                   'net', 'coop', 'lobby', 'view', 'versus', 'share', 'ladder', 'autopilot', 'planetest', 'duel', 'rand', 'quality', 'sound', 'effects', 'sky', 'aiprompt'];
     var imports = { three: 'https://unpkg.com/three@0.169.0/build/three.module.js' };
     MODULES.forEach(function (m) {
       imports['./js/' + m + '.js'] = './js/' + m + '.js?v=' + window.__EXPECT_BUILD;

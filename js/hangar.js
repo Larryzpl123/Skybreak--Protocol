@@ -5,6 +5,7 @@
 
 import { View } from './view.js';
 import { planeLink, planeToCode, codeToPlane, partsTextToCode } from './share.js';
+import { aiPrompt } from './aiprompt.js';
 import * as THREE from 'three';
 import { CELL, PARTS, PLACEABLE, computeStats, validate, connectedSet, cellKey, CREATIVE_MAX_PARTS } from './parts.js';
 import { DEFAULT_BLUEPRINT, PRESETS, cloneBP, canPlace, place, remove, cleared, randomPreset } from './blueprint.js';
@@ -376,13 +377,13 @@ export class Hangar {
 
   // one of the hangar's windows is open (main.js stops drawing the 3D plane behind it)
   modalOpen() {
-    return ['hgRunsBox', 'hgBoardBox', 'hgPilotBox', 'hgCoopBox', 'hgInstallBox', 'hgShareBox', 'hgDuelBox', 'hgBackupBox'].some(id => this.$(id).style.display === 'block');
+    return ['hgRunsBox', 'hgBoardBox', 'hgPilotBox', 'hgCoopBox', 'hgInstallBox', 'hgShareBox', 'hgAiBox', 'hgDuelBox', 'hgBackupBox'].some(id => this.$(id).style.display === 'block');
   }
 
   onKey(e) {
     const k = e.key.toLowerCase();
     // while the stats box is open, keys belong to it (Cmd+C must not pick parts or start a flight); Esc closes it
-    for (const box of ['hgRunsBox', 'hgBoardBox', 'hgPilotBox', 'hgCoopBox', 'hgInstallBox', 'hgShareBox', 'hgDuelBox', 'hgBackupBox']) {
+    for (const box of ['hgRunsBox', 'hgBoardBox', 'hgPilotBox', 'hgCoopBox', 'hgInstallBox', 'hgShareBox', 'hgAiBox', 'hgDuelBox', 'hgBackupBox']) {
       if (this.$(box).style.display === 'block') {
         if (k === 'escape') this.$(box).style.display = 'none';
         return;
@@ -604,7 +605,7 @@ export class Hangar {
       this.shareMsg('No short code right now (offline). The link below still works.');
     }
   }
-  shareMsg(text, bad = false) { const m = this.$('hgShareMsg'); m.textContent = text; m.className = bad ? 'bad' : ''; }
+  shareMsg(text, bad = false, id = 'hgShareMsg') { const m = this.$(id); m.textContent = text; m.className = bad ? 'bad' : ''; }
   copyShare(what = 'link') {
     const code = this.$('hgShareCode').textContent;
     const text = what === 'code' && /^[A-Z]{6}$/.test(code) ? code : this.$('hgShareText').value;
@@ -613,24 +614,44 @@ export class Hangar {
     if (clip && clip.writeText) clip.writeText(text).then(() => this.shareMsg(`${text.length === 6 ? 'Code' : 'Link'} copied. Send it to a friend.`), manual);
     else manual();
   }
-  // a pasted link or code (or the #plane=... a shared link opened the game with) -> into the hangar
-  async loadShared(text) {
+  // "Build with AI" (its own button under Share, so people find it): copy the prompt (aiprompt.js), then load the
+  // AI's parts list. Opening it does not ask the server for a share code (each pilot keeps only 10 of those).
+  openAi() {
+    this.$('hgAiIn').value = '';
+    this.shareMsg('', false, 'hgAiMsg');
+    this.$('hgAiBox').style.display = 'block';
+  }
+  // Without clipboard access the prompt goes in the answer box, selected: copy it, and pasting the answer replaces it.
+  copyAiPrompt() {
+    const text = aiPrompt();
+    const clip = typeof navigator !== 'undefined' && navigator.clipboard;
+    const manual = () => {
+      const t = this.$('hgAiIn'); t.value = text; if (t.focus) { t.focus(); t.select(); }
+      this.shareMsg('Copy the selected prompt (Cmd+C / Ctrl+C). Paste the AI\'s answer over it later.', false, 'hgAiMsg');
+    };
+    if (clip && clip.writeText) clip.writeText(text).then(() => this.shareMsg('AI prompt copied. Paste it into a chat AI and describe your plane at the end.', false, 'hgAiMsg'), manual);
+    else manual();
+  }
+  // a pasted link or code (or the #plane=... a shared link opened the game with) -> into the hangar.
+  // msgId: where the result is written (the share box, or the Build with AI box)
+  async loadShared(text, msgId = 'hgShareMsg') {
+    const say = (t, bad = false) => this.shareMsg(t, bad, msgId);
     // a 6-letter code (typed, or in a #p=... link): ask the server for the plane first
     const raw = String(text || '');
     const short = (raw.match(/#p=([A-Za-z]{6})\b/) || [])[1] || (/^\s*[A-Za-z]{6}\s*$/.test(raw) ? raw.trim() : null);
     if (short && !/SKY1\./.test(raw)) {
-      this.shareMsg('Looking up the code...');
+      say('Looking up the code...');
       const g = await Leaderboard.getPlane(short.toUpperCase());
-      if (g.error) { this.shareMsg(g.error === 'no plane with that code' ? 'No plane with that code (it may be an old one).' : `Could not look it up (${g.error}).`, true); return false; }
+      if (g.error) { say(g.error === 'no plane with that code' ? 'No plane with that code (it may be an old one).' : `Could not look it up (${g.error}).`, true); return false; }
       text = g.data;
     }
     const r = codeToPlane(text);
-    if (!r.ok) { this.shareMsg(r.reason, true); return false; }
+    if (!r.ok) { say(r.reason, true); return false; }
     this.setBP(r.bp);
     const v = validate(r.bp.parts, undefined, { creative: this.creative });
     const note = v.ok ? '' : (!this.creative && validate(r.bp.parts, undefined, { creative: true }).ok
       ? ' It is a Creative plane: turn on Creative mode to fly it (Creative board).' : ` It needs fixing first: ${v.errors[0]}`);
-    this.shareMsg(`Loaded: ${r.bp.name}.${note} Save it with Save as... to keep it.`);
+    say(`Loaded: ${r.bp.name}.${note} Save it with Save as... to keep it.`);
     this.toast(`Loaded shared plane: ${r.bp.name}.${note} Save as... keeps it.`, true);
     return true;
   }
@@ -932,6 +953,10 @@ export class Hangar {
     this.$('hgShareIn').onkeydown = e => { if (e.key === 'Enter') this.loadShared(this.$('hgShareIn').value); };
     this.$('hgShareLoad').onclick = () => this.loadShared(this.$('hgShareIn').value);
     this.$('hgShareClose').onclick = () => { this.$('hgShareBox').style.display = 'none'; };
+    this.$('hgAiBtn').onclick = () => this.openAi();
+    this.$('hgAiPrompt').onclick = () => this.copyAiPrompt();
+    this.$('hgAiLoad').onclick = () => this.loadShared(this.$('hgAiIn').value, 'hgAiMsg');
+    this.$('hgAiClose').onclick = () => { this.$('hgAiBox').style.display = 'none'; };
     this.$('hgRemove').onclick = () => this.toggleRemove();
     this.$('hgCreative').onclick = () => this.toggleCreative();
     this.$('hgAiTestBtn').onclick = () => this.runAiTest();
@@ -1079,7 +1104,7 @@ export class Hangar {
       d.thrust ? `${d.thrust} thrust` : '',
       d.gun ? '+1 gun' : '',
       d.missiles ? `+${d.missiles} missiles` : '',
-    ].filter(Boolean).join(' · ');
+    ].filter(Boolean).map(t => `<span style="white-space:nowrap">${t}</span>`).join(' · ');   // a line breaks between items, never inside one
     this.$('hgPartInfo').innerHTML =
       `<b>${d.name}</b><br>${d.desc}<br>
        <span style="opacity:.85">Load ${d.load} · Weight ${d.mass} · Hull ${d.hp}${extra ? ' · ' + extra : ''}</span>`;
