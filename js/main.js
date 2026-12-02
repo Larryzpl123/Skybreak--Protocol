@@ -1221,7 +1221,7 @@ function loop(now) {
       score: vs ? (coop.vs.row(coop.vs.me) || { kills: 0 }).kills : guest ? coop.score : score, best, wave: vs || ladder.active ? '-' : guest ? coop.wave : waves.wave,
       drops: coop.active ? coop.dropList() : drops.list, mates: coop.active && !vs ? coop.teammates() : [], foes: foes || [],
       incoming,
-      aimHint: aimHintDue({ shots: weapons.shotsFired, hits: weapons.shotsHit, versus: !!vs, guest: !!guest }),
+      aimHint: aimHintDue({ volleys: weapons.volleys, hits: weapons.shotsHit, kills: Save.data.totalKills, ladder: Save.data.ladderLevel || 0, versus: !!vs, guest: !!guest }),
     });
     updateCoopDown();
     updateVsBoard();

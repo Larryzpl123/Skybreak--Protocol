@@ -9,12 +9,13 @@ import { View } from './view.js';          // the game area's size (it may be dr
 
 const _v = new THREE.Vector3();
 // radar dot per enemy type (the on-screen boxes use the matching CSS classes in index.html)
-// "Aim at the gold ring" under the lead ring: a run with plenty of shots and not one hit means the player is
-// shooting at the plane instead of where it will be (peer feedback 2026-12). Training already says this once, but
-// only on the first launch. Not in versus or as a co-op guest: there the other side decides hits, so shotsHit
-// stays 0 however well you aim.
-export function aimHintDue({ shots = 0, hits = 0, versus = false, guest = false } = {}) {
-  return !versus && !guest && hits === 0 && shots >= CFG.gun.aimHintShots;
+// "Aim at the gold ring" under the lead ring: a new pilot who keeps firing and never hits is shooting at the plane
+// instead of where it will be (peer feedback 2026-12). Training says this once, but only on the first launch.
+// volleys = trigger pulls this run (CFG.gun.cooldown apart), kills = kills ever, ladder = AI Ladder levels cleared.
+// Not in versus or as a co-op guest: there the other side decides hits, so shotsHit stays 0 however well you aim.
+export function aimHintDue({ volleys = 0, hits = 0, kills = 0, ladder = 0, versus = false, guest = false } = {}) {
+  const g = CFG.gun;
+  return !versus && !guest && hits === 0 && kills < g.aimHintMaxKills && ladder < 1 && volleys * g.cooldown >= g.aimHintFireTime;
 }
 
 const RADAR_COLOR = { boss: '#ff6ad5', fighter: '#ff6a5a', drone: '#ff3b3b', bomber: '#ffb35a', ace: '#f5f5f5', carrier: '#66ccff' };

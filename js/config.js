@@ -5,7 +5,7 @@ export const CFG = {
 
   // Build id: the self-check in index.html compares against this. A mismatch means the browser is running stale cached JS.
   // Whenever the code changes, bump this AND __EXPECT_BUILD in index.html.
-  build: '2026-12-02b',
+  build: '2026-12-02c',
 
 
   // ---------- Online leaderboard ----------
@@ -74,7 +74,12 @@ export const CFG = {
 
   // ---------- Cannon ----------
   gun: {
-    aimHintShots: 30,    // a run with this many shots and no hit shows "Aim at the gold ring" under the ring (peer feedback 2026-12: a player kept aiming at the plane itself)
+    // "Aim at the gold ring" under the ring (peer feedback 2026-12: a player kept aiming at the plane itself). Only for a new
+    // pilot (fewer than aimHintMaxKills kills ever, no AI Ladder level cleared) who has held the trigger aimHintFireTime seconds
+    // this run without one hit. Counted in trigger time, not bullets: every cannon fires every 0.09 s, so the first version
+    // (30 bullets) showed it to experienced players after one long-range burst.
+    aimHintFireTime: 6,
+    aimHintMaxKills: 20,
     damage: 16,          // 12→16
     speed: 900,
     cooldown: 0.09,      // seconds

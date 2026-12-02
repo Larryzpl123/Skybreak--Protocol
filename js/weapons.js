@@ -86,6 +86,7 @@ export class Weapons {
     this.missileMul = 1;     // missile damage multiplier for the current wave (set by main.js; bosses ignore it)
     this.shotsFired = 0;     // accuracy stats (for diagnostics)
     this.shotsHit = 0;
+    this.volleys = 0;        // trigger pulls that fired (one per cooldown, however many cannons): trigger time for the aim hint
 
     this.bulletGeo = new THREE.SphereGeometry(CFG.gun.radius, 6, 4);
     this.bulletMat = new THREE.MeshBasicMaterial({ color: 0xfff08a });
@@ -98,7 +99,7 @@ export class Weapons {
     for (const a of [this.bullets, this.missiles, this.enemyShots, this.pvpMissiles])
       for (const b of a) this.scene.remove(b.mesh);
     this.bullets.length = 0; this.missiles.length = 0; this.enemyShots.length = 0; this.pvpMissiles.length = 0;
-    this.shotsFired = 0; this.shotsHit = 0;
+    this.shotsFired = 0; this.shotsHit = 0; this.volleys = 0;
     this.missileMul = 1;                // a new run (or a test flight) starts at wave-1 missile damage
   }
 
@@ -116,6 +117,7 @@ export class Weapons {
       ? plane.P.cannonMounts
       : [{ x: 0, y: 0, z: -16 }];
     if (!mounts.length) return;                    // missile-only plane: no cannon
+    this.volleys++;
 
     // twin cannon drop: one shot to each side of every muzzle
     const twin = plane.doubleT > 0;
