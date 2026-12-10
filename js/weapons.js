@@ -138,20 +138,29 @@ export class Weapons {
         this.scene.add(mesh);
         // with several cannons each shot's damage is scaled down sublinearly (see gunDamageMul in spec.js); 1 for a single cannon / the test path
         const dmg = CFG.gun.damage * ((plane.P && plane.P.gunDamageMul) || 1);
-        this.bullets.push({ mesh, pos: p, dir, life: CFG.gun.life, dmg });
+        this.bullets.push(plane.pierceT > 0 ? { mesh, pos: p, dir, life: CFG.gun.life, dmg, pierce: 1 } : { mesh, pos: p, dir, life: CFG.gun.life, dmg });   // Piercing power-up
         this.shotsFired++;
       }
     }
     if (this.onFire) this.onFire(plane, mounts);         // the game: sound and muzzle flashes (none in the AI Test)
   }
 
-  // co-op host: a teammate's bullet, simulated here so hits are decided in one place
-  addRemoteBullet(p, d, dmg) {
+  // co-op host: a teammate's bullet, simulated here so hits are decided in one place (pierce: their Piercing power-up)
+  addRemoteBullet(p, d, dmg, pierce = 0) {
     const mesh = new THREE.Mesh(this.bulletGeo, this.bulletMat);
     const pos = new THREE.Vector3(p[0], p[1], p[2]);
     mesh.position.copy(pos);
     this.scene.add(mesh);
-    this.bullets.push({ mesh, pos, dir: new THREE.Vector3(d[0], d[1], d[2]).normalize(), life: CFG.gun.life, dmg, remote: true });
+    const b = { mesh, pos, dir: new THREE.Vector3(d[0], d[1], d[2]).normalize(), life: CFG.gun.life, dmg, remote: true };
+    if (pierce) b.pierce = pierce;
+    this.bullets.push(b);
+  }
+  // the Wingman power-up's bullet (wingman.js): hits like yours, but never counts in your accuracy
+  addAllyBullet(pos, dir, dmg) {
+    const mesh = new THREE.Mesh(this.bulletGeo, this.bulletMat);
+    mesh.position.copy(pos);
+    this.scene.add(mesh);
+    this.bullets.push({ mesh, pos: pos.clone(), dir: dir.clone().normalize(), life: CFG.gun.life, dmg, ally: true });
   }
 
   // versus: another player's bullet (owner = their peer id); it can only hurt the local plane
@@ -240,11 +249,13 @@ export class Weapons {
       let dead = b.life <= 0;
       if (!dead) {
         for (const e of enemies) {
-          if (!e.alive) continue;
+          if (!e.alive || (b.passed && b.passed.has(e))) continue;
           const rr = e.radius + CFG.gun.radius + CFG.gun.hitPad;
           if (_v.copy(e.pos).sub(b.pos).lengthSq() < rr * rr) {
             onEnemyHit(e, b.dmg, b.pos);
-            if (!b.remote) this.shotsHit++;
+            if (!b.remote && !b.ally && !b.passed) this.shotsHit++;   // (a piercing bullet counts once)
+            // Piercing: through the first enemy, on to the next one (never the same enemy twice); solid ones (boss, bomber) stop it
+            if (b.pierce > 0 && !e.solid) { b.pierce--; (b.passed || (b.passed = new Set())).add(e); continue; }
             dead = true; break;
           }
         }

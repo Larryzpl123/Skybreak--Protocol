@@ -7,17 +7,17 @@
 // up, these are ignored (the samples show "-" again) until they are made again; test/feedback.mjs fails until then.
 
 export const PRESET_TESTS = {
-  v: 6,
+  v: 7,
   tests: {
-    'a10fc9fa': { wave: 14.3, waveGrade: 'B', share: 0.45, duelGrade: 'B' },   // Stock Fighter
-    '1e73fcba': { wave: 7, waveGrade: 'D', share: 0.288, duelGrade: 'C' },   // Interceptor
-    '61ec21a9': { wave: 21.3, waveGrade: 'A', share: 0.988, duelGrade: 'SSS' },   // Gunship
+    'a10fc9fa': { wave: 10.7, waveGrade: 'C', share: 0.45, duelGrade: 'B' },   // Stock Fighter
+    '1e73fcba': { wave: 6.7, waveGrade: 'D', share: 0.325, duelGrade: 'C' },   // Interceptor
+    '61ec21a9': { wave: 18.7, waveGrade: 'A', share: 0.925, duelGrade: 'SS' },   // Gunship
     'c5cd2ee5': { wave: 12, waveGrade: 'C', share: 0.263, duelGrade: 'C' },   // Prop Trainer
-    '8a1733c4': { wave: 12, waveGrade: 'C', share: 0.363, duelGrade: 'C' },   // Biplane
-    '86055979': { wave: 15.7, waveGrade: 'B', share: 0.375, duelGrade: 'C' },   // Missile Boat
-    '5993e391': { wave: 14.7, waveGrade: 'B', share: 0.825, duelGrade: 'S' },   // Flying Fortress
-    '8867eb7a': { wave: 13.3, waveGrade: 'B', share: 0.713, duelGrade: 'A' },   // Strike Fighter
-    'bf4764ea': { wave: 17, waveGrade: 'A', share: 0.525, duelGrade: 'B' },   // Long-Wing Scout
-    'fcd9c4d3': { wave: 14.3, waveGrade: 'B', share: 0.325, duelGrade: 'C' },   // Delta Dart
+    '8a1733c4': { wave: 13, waveGrade: 'B', share: 0.4, duelGrade: 'C' },   // Biplane
+    '86055979': { wave: 15.3, waveGrade: 'B', share: 0.35, duelGrade: 'C' },   // Missile Boat
+    '5993e391': { wave: 14.3, waveGrade: 'B', share: 0.863, duelGrade: 'S' },   // Flying Fortress
+    '8867eb7a': { wave: 11.7, waveGrade: 'C', share: 0.713, duelGrade: 'A' },   // Strike Fighter
+    'bf4764ea': { wave: 14.7, waveGrade: 'B', share: 0.5, duelGrade: 'B' },   // Long-Wing Scout
+    'fcd9c4d3': { wave: 15, waveGrade: 'B', share: 0.288, duelGrade: 'C' },   // Delta Dart
   },
 };

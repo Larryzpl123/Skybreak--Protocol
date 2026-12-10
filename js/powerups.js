@@ -14,15 +14,20 @@ export const POWERUPS = {
   shield:      { name: 'SHIELD',      color: 0x4da6ff, css: '#4da6ff', tip: 'absorbs damage' },
   emp:         { name: 'EMP',         color: 0xc77dff, css: '#c77dff', tip: 'wipes nearby bullets, hurts nearby enemies' },
   afterburner: { name: 'AFTERBURNER', color: 0xff5a5a, css: '#ff5a5a', tip: 'faster and more agile' },
+  focus:       { name: 'FOCUS',       color: 0x9ff0ff, css: '#9ff0ff', tip: 'enemies at half speed for a few seconds' },
+  wingman:     { name: 'WINGMAN',     color: 0x66ffcc, css: '#66ffcc', tip: 'a friendly plane fights with you' },
+  piercing:    { name: 'PIERCING',    color: 0xff7ad9, css: '#ff7ad9', tip: 'bullets go through the first enemy they hit' },
 };
 
 // Weighted pick from CFG.drop.weights. `rand` is injectable so tests can check the ratios exactly.
-export function pickDropType(rand = simRand) {
+// leaveOut: types this game can't use (co-op: CFG.drop.coopLeaveOut).
+export function pickDropType(rand = simRand, leaveOut = []) {
   const w = CFG.drop.weights;
   let total = 0;
-  for (const k in w) total += w[k];
+  for (const k in w) if (!leaveOut.includes(k)) total += w[k];
   let r = rand() * total;
   for (const k in w) {
+    if (leaveOut.includes(k)) continue;
     r -= w[k];
     if (r < 0) return k;
   }
@@ -41,7 +46,8 @@ export function buffKind(plane, rand = simRand) {
 }
 
 // Apply a picked-up power-up. Returns the text for the HUD message.
-// ctx: { plane, weapons, enemies, onEnemyHit, fx }  (weapons/enemies/onEnemyHit/fx are only needed by EMP)
+// ctx: { plane, weapons, enemies, onEnemyHit, fx, waves, wingman }  (weapons/enemies/onEnemyHit/fx are only needed by
+// EMP; waves by Focus: it slows the enemies there; wingman by Wingman)
 export function applyPowerup(type, ctx) {
   const { plane } = ctx;
   const P = CFG.power;
@@ -71,6 +77,17 @@ export function applyPowerup(type, ctx) {
       return 'AFTERBURNER!';
     case 'emp':
       return emp(ctx);
+    case 'focus':
+      plane.focusT = P.focusTime;                       // (the HUD chip)
+      if (ctx.waves) ctx.waves.focusT = P.focusTime;    // the enemies themselves (co-op: the host's waves, see coop.js)
+      return 'FOCUS! (enemies slowed)';
+    case 'piercing':
+      plane.pierceT = P.pierceTime;
+      return 'PIERCING ROUNDS!';
+    case 'wingman':
+      plane.wingmanT = P.wingmanTime;
+      if (ctx.wingman) ctx.wingman.spawn(plane, P.wingmanTime);
+      return 'WINGMAN! (a friendly plane joins you)';
   }
   return '';
 }
@@ -108,6 +125,9 @@ export function activeBuffs(plane) {
   if (plane.pairT > 0) out.push({ key: 'double', label: `PAIRS ${plane.pairT.toFixed(0)}s` });
   if (plane.mRapidT > 0) out.push({ key: 'rapid', label: `RAPID M ${plane.mRapidT.toFixed(0)}s` });
   if (plane.burnT > 0) out.push({ key: 'afterburner', label: `BURNER ${plane.burnT.toFixed(0)}s` });
+  if (plane.focusT > 0) out.push({ key: 'focus', label: `FOCUS ${plane.focusT.toFixed(0)}s` });
+  if (plane.pierceT > 0) out.push({ key: 'piercing', label: `PIERCE ${plane.pierceT.toFixed(0)}s` });
+  if (plane.wingmanT > 0) out.push({ key: 'wingman', label: `WINGMAN ${plane.wingmanT.toFixed(0)}s` });
   return out;
 }
 

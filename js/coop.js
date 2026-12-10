@@ -256,7 +256,7 @@ export class Coop {
         return;
       case 'st': { const r = this.remotes.get(from); if (r) r.apply(m.s); return; }
       case 'sh':
-        if (this.isHost) for (const b of m.b || []) g.weapons.addRemoteBullet(b[0], b[1], b[2]);
+        if (this.isHost) for (const b of m.b || []) g.weapons.addRemoteBullet(b[0], b[1], b[2], b[3] || 0);
         return;
       case 'ms': {
         if (!this.isHost) return;
@@ -276,6 +276,7 @@ export class Coop {
         if (!type) return;
         g.net.send(from, { t: 'got', id: m.id, type }, true);
         const r = this.remotes.get(from);
+        if (type === 'focus') g.waves.focusT = CFG.power.focusTime;   // a teammate's Focus slows the enemies, which live here
         if (type === 'emp' && r) {                          // the EMP goes off where the teammate is
           g.applyPowerup('emp', { plane: r, weapons: g.weapons, enemies: g.waves.enemies, onEnemyHit: g.onEnemyHit, fx: g.fx });
           g.net.broadcast({ t: 'emp', p: [r1(r.pos.x), r1(r.pos.y), r1(r.pos.z)] }, true);
@@ -434,7 +435,11 @@ export class Coop {
 
     // my new bullets go to the host (it decides what they hit)
     const fresh = this.versus ? [] : g.weapons.bullets.slice(shotsBefore);   // versus sends its own (versus.js)
-    if (fresh.length) g.net.send('h', { t: 'sh', b: fresh.map(b => [[r1(b.pos.x), r1(b.pos.y), r1(b.pos.z)], [r3(b.dir.x), r3(b.dir.y), r3(b.dir.z)], b.dmg]) }, true);
+    if (fresh.length) g.net.send('h', { t: 'sh', b: fresh.map(b => {
+      const s = [[r1(b.pos.x), r1(b.pos.y), r1(b.pos.z)], [r3(b.dir.x), r3(b.dir.y), r3(b.dir.z)], b.dmg];
+      if (b.pierce) s.push(b.pierce);                     // Piercing: the host's copy goes through an enemy too
+      return s;
+    }) }, true);
 
     // rams and drone blasts against my copy of the enemies: my damage, the host removes the enemy
     const p = g.plane;

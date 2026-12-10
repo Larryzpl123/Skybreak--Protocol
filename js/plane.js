@@ -83,6 +83,9 @@ export class Plane {
     this.pairT = 0;                // missile pairs (the missile version of Twin Cannon) time remaining
     this.mRapidT = 0;              // rapid missiles (the missile version of Rapid Fire) time remaining
     this.burnT = 0;                // afterburner time remaining
+    this.focusT = 0;               // focus (enemies slowed) time remaining, for the HUD chip
+    this.pierceT = 0;              // piercing rounds time remaining
+    this.wingmanT = 0;             // wingman time remaining, for the HUD chip
     this.shieldT = 0;              // shield time remaining
     this.shieldHp = 0;             // damage the shield can still absorb
     this.missiles = P.missileStart ?? CFG.missile.startAmmo;
@@ -117,6 +120,9 @@ export class Plane {
     if (this.pairT > 0) this.pairT -= dt;
     if (this.mRapidT > 0) this.mRapidT -= dt;
     if (this.burnT > 0) this.burnT -= dt;
+    if (this.focusT > 0) this.focusT -= dt;
+    if (this.pierceT > 0) this.pierceT -= dt;
+    if (this.wingmanT > 0) this.wingmanT -= dt;
     if (this.shieldT > 0) { this.shieldT -= dt; if (this.shieldT <= 0) this.shieldHp = 0; }
 
     // afterburner power-up: top speed, cruise speed and turn rates all scaled up while it lasts

@@ -17,6 +17,7 @@ export class Drops {
     this.nextId = 0;
     this.geo = new THREE.OctahedronGeometry(11);
     this.mats = new Map();                     // one material per power-up type, shared (see enemies.js TEMPLATES)
+    this.leaveOut = [];                        // types this game can't use (co-op sets CFG.drop.coopLeaveOut)
   }
   mat(type) {
     if (!this.mats.has(type)) this.mats.set(type, new THREE.MeshBasicMaterial({ color: (POWERUPS[type] || POWERUPS.heal).color }));
@@ -28,7 +29,7 @@ export class Drops {
   // Otherwise: drop with CFG.drop.chance, type picked by CFG.drop.weights.
   spawn(pos, forceType = null, always = false) {
     if (!forceType && !always && rand() > CFG.drop.chance) return;
-    const type = forceType || pickDropType();
+    const type = forceType || pickDropType(undefined, this.leaveOut);
     const mesh = new THREE.Mesh(this.geo, this.mat(type));
     mesh.position.copy(pos);
     this.scene.add(mesh);
@@ -144,6 +145,7 @@ export class Waves {
     this.breakT = 1.2;      // a little prep time at the start
     this.inWave = false;
     this.bossWave = false;
+    this.focusT = 0;        // Focus power-up: the enemies move at CFG.power.focusMul speed while this runs
     this.seen = new Set();  // enemy types already introduced this run
     this.newTypes = [];     // types that appeared for the first time in the current wave
   }
@@ -242,7 +244,10 @@ export class Waves {
     this.assignAttackers(plane);
     this.assignShields();
 
-    for (const e of this.enemies) e.update(dt, this.targets ? this.nearestTarget(e, plane) : plane, weapons, this.enemies);
+    // Focus: the enemies live at half speed (moving, turning, reloading); the wave clock and everything else do not
+    const edt = this.focusT > 0 ? dt * CFG.power.focusMul : dt;
+    if (this.focusT > 0) this.focusT -= dt;
+    for (const e of this.enemies) e.update(edt, this.targets ? this.nearestTarget(e, plane) : plane, weapons, this.enemies);
 
     // clear out the dead
     for (let i = this.enemies.length - 1; i >= 0; i--) {

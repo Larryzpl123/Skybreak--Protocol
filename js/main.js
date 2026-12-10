@@ -18,6 +18,7 @@ import { buildBlueprintMesh } from './partMesh.js';
 import { randomPreset, cloneBP, DEFAULT_BLUEPRINT } from './blueprint.js';
 import { Save } from './save.js';
 import { applyPowerup, PowerFX } from './powerups.js';
+import { Wingman } from './wingman.js';
 import { ENEMY_INFO } from './enemies.js';
 import { Training, HangarTips } from './tutorial.js';
 import { Leaderboard } from './leaderboard.js';
@@ -96,6 +97,7 @@ const weapons = new Weapons(scene);
 const waves = new Waves(scene);
 const drops = new Drops(scene);
 const fx = new PowerFX(scene);
+const wingman = new Wingman(scene);   // the Wingman power-up's friendly plane (solo runs)
 const effects = new Effects(scene);            // explosions, missile trails, muzzle flashes (effects.js)
 weapons.onFire = (p, mounts) => { Sound.shot(mounts.length); effects.muzzle(p, mounts); };
 weapons.onLaunch = () => Sound.launch();
@@ -403,6 +405,7 @@ function restart() {
   weapons.clear();
   drops.clear();
   fx.clear();
+  wingman.clear();
   waves.reset();
   restoreTrees();                 // stand up the trees knocked over last run
   takeOff();
@@ -599,7 +602,7 @@ function enterHangar() {
   document.getElementById('over').style.display = 'none';
   document.getElementById('hud').style.display = 'none';
   if (touch) touch.show(false);
-  weapons.clear(); drops.clear(); fx.clear(); effects.clear(); waves.reset();   // the battlefield is clean when you come back
+  weapons.clear(); drops.clear(); fx.clear(); wingman.clear(); effects.clear(); waves.reset();   // the battlefield is clean when you come back
   hangar.enter();
   if (!Save.data.hangarTipsDone && !tips) {
     tips = new HangarTips(() => { tips = null; Save.setFlag('hangarTipsDone'); afterTips(); }, TOUCH);
@@ -931,7 +934,9 @@ function update(dt) {
   if (training) {
     if (training.update(dt)) { endTraining(); return; }
   } else if (!testFlight) {
+    drops.leaveOut = coop.active ? CFG.drop.coopLeaveOut : [];
     ev = waves.update(dt, plane, weapons);
+    wingman.update(dt, plane, waves.enemies, weapons);
     weapons.missileMul = 1 + Math.max(0, waves.wave - 1) * CFG.missile.damagePerWave;   // missiles keep up with enemy hp
   }
   if (ev === 'wave-start' && coop.active && !plane.alive) {
@@ -994,7 +999,7 @@ function update(dt) {
 
   // drop pickup
   for (const type of drops.update(dt, plane)) {
-    const txt = pickUp(type, { plane, weapons, enemies: waves.enemies, onEnemyHit, fx });
+    const txt = pickUp(type, { plane, weapons, enemies: waves.enemies, onEnemyHit, fx, waves, wingman: coop.active ? null : wingman });
     hud.message(txt, 1.6);
     if (type === 'emp' && coop.active) net.broadcast({ t: 'emp', p: [plane.pos.x, plane.pos.y, plane.pos.z] }, true);
   }
@@ -1221,7 +1226,7 @@ function loop(now) {
     hud.update(dt, {
       plane, enemies: vs ? foes : coop.active ? coop.enemyList() : waves.enemies, camera, target: missileTarget || target, leadPoint,
       score: vs ? (coop.vs.row(coop.vs.me) || { kills: 0 }).kills : guest ? coop.score : score, best, wave: vs || ladder.active ? '-' : guest ? coop.wave : waves.wave,
-      drops: coop.active ? coop.dropList() : drops.list, mates: coop.active && !vs ? coop.teammates() : [], foes: foes || [],
+      drops: coop.active ? coop.dropList() : drops.list, mates: coop.active && !vs ? coop.teammates() : wingman.active ? [wingman] : [], foes: foes || [],
       incoming,
       aimHint: aimHintDue({ volleys: weapons.volleys, hits: weapons.shotsHit, kills: Save.data.totalKills, ladder: Save.data.ladderLevel || 0, versus: !!vs, guest: !!guest }),
     });
@@ -1267,7 +1272,7 @@ if (DEBUG) window.__sb = {
   get score() { return score; },
   get planeName() { return planeName; },
   save: Save,
-  plane, waves, weapons, hangar, drops, fx,
+  plane, waves, weapons, hangar, drops, fx, wingman,
   get training() { return training; },
   get testFlight() { return testFlight; },
   get touch() { return touch; },

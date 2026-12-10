@@ -25,7 +25,7 @@ import { setRand } from './rand.js';
 
 export const GRADES = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 // bump when the test changes (pilot, rules, grades), so old saved grades are not shown as current
-export const TEST_VERSION = 6;            // 5: missiles rebalanced (reload, bosses, versus damage); 6: the Ace starts slower (2026-12-10)
+export const TEST_VERSION = 7;            // 5: missiles rebalanced (reload, bosses, versus damage); 6: the Ace starts slower; 7: Focus and Piercing drops (2026-12-10)
                                           // 4: own random source (three.js was eating into the seeded one); past
                                           //    wave 32 each wave adds a minute to the 15
                                           // 3: parts in a fixed order (the grade depended on their order); the forest
@@ -137,6 +137,7 @@ function waveRun(scene, spec, rng) {
   const plane = new Plane(scene);
   plane.applySpec(spec);
   const weapons = new Weapons(scene), waves = new Waves(scene), drops = new Drops(scene);
+  drops.leaveOut = ['wingman'];                     // the test pilot flies alone (main.js owns the Wingman)
   const pilot = new Autopilot(plane, rng);
   const sim = { wave: 0, score: 0, t: 0 };
   const onEnemyHit = (e, d) => { if (e.hurt(d)) { sim.score += e.score; drops.spawn(e.pos.clone(), null, e.alwaysDrops); } };
@@ -169,7 +170,7 @@ function waveRun(scene, spec, rng) {
           onEnemyHit(e, 9999);
         }
       }
-      for (const type of drops.update(DT, plane)) applyPowerup(type, { plane, weapons, enemies: waves.enemies, onEnemyHit });
+      for (const type of drops.update(DT, plane)) applyPowerup(type, { plane, weapons, enemies: waves.enemies, onEnemyHit, waves });   // (no Wingman here: the AI test flies alone)
       sim.wave = waves.wave;
     }
     return false;

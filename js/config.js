@@ -5,7 +5,7 @@ export const CFG = {
 
   // Build id: the self-check in index.html compares against this. A mismatch means the browser is running stale cached JS.
   // Whenever the code changes, bump this AND __EXPECT_BUILD in index.html.
-  build: '2026-12-10b',
+  build: '2026-12-10c',
 
 
   // ---------- Online leaderboard ----------
@@ -313,9 +313,10 @@ export const CFG = {
     hoverAboveGround: 170,
     magnetRange: 420,    // drifts toward the player when close, so you don't need to aim at it
     magnetSpeed: 130,
-    // Drop table as weights. Repair is kept at exactly 1/3 of all drops (5 of 15): healing matters most,
-    // so adding new power-ups must never make repairs rarer.
-    weights: { heal: 5, missile: 2, double: 2, rapid: 2, shield: 2, emp: 1, afterburner: 1 },
+    // Drop table as weights. Repair is kept at exactly 1/3 of all drops (7 of 21): healing matters most,
+    // so adding new power-ups must never make repairs rarer. (Was 5 of 15 before Focus / Wingman / Piercing, 2026-12-10.)
+    weights: { heal: 7, missile: 2, double: 2, rapid: 2, shield: 2, emp: 1, afterburner: 1, focus: 2, wingman: 1, piercing: 1 },
+    coopLeaveOut: ['wingman'],   // co-op: guests' shots are decided on the host; a synced friendly plane isn't worth it
     doubleDuration: 12,  // twin cannon duration in seconds
     healAmount: 35,
   },
@@ -327,5 +328,11 @@ export const CFG = {
     empRadius: 700, empDamage: 60,      // damages every enemy within 700 (the carrier shield still applies)
     empClearRadius: 1200,               // and deletes every enemy bullet within 1200
     burnTime: 8, burnMul: 1.3,          // afterburner: top speed, cruise speed and turn rates x1.3
+    focusTime: 6, focusMul: 0.5,        // focus: every enemy moves, turns and reloads at half speed for 6 s (their bullets in the air don't slow)
+    pierceTime: 10,                     // piercing: for 10 s each cannon bullet goes through the first enemy it hits and can hit one more
+    wingmanTime: 20,                    // wingman: a friendly plane for 20 s (wingman.js)
+    wingman: { slot: [90, -60], range: 1400,   // slot: [to your right, behind you] (negative = ahead: kept in view, clear of the camera)
+               fireRange: 900, fireCone: 0.12, cooldown: 0.16, damageMul: 0.8,
+               turnRate: 2.0, minSpeed: 150, maxSpeed: 280, fightSpeed: 230, minAlt: 120 },
   },
 };
