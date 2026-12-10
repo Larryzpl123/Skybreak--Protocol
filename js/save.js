@@ -42,6 +42,7 @@ const blank = () => ({
   sound: true,            // sound on / off (sound.js)
   qualityAuto: null,      // what Auto settled on for this device: null (not measured too slow yet) | 'low'
   theme: null,            // hangar look: null = follow the system, 'light' | 'dark' = picked with the sun / moon button
+  music: { mode: 'shuffle', vol: 0.6, playing: false, had: false },   // music.js (the songs themselves are never saved)
 });
 const MAX_TESTS = 40;
 const GRADE_RE = /^(F|D|C|B|A|S|SS|SSS)$/;
@@ -95,6 +96,11 @@ function sanitize(o) {
   d.sound = o.sound !== false;
   d.qualityAuto = o.qualityAuto === 'low' ? 'low' : null;
   d.theme = o.theme === 'light' || o.theme === 'dark' ? o.theme : null;
+  if (o.music && typeof o.music === 'object') {
+    const m = o.music, v = Number(m.vol);
+    d.music = { mode: ['one', 'order', 'shuffle'].includes(m.mode) ? m.mode : 'shuffle', vol: Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.6,
+      playing: m.playing === true, had: m.had === true };
+  }
   if (o.planeTests && typeof o.planeTests === 'object') {
     for (const [k, v] of Object.entries(o.planeTests).slice(-MAX_TESTS)) {
       if (/^[0-9a-f]{8}$/.test(k) && v && GRADE_RE.test(v.waveGrade) && GRADE_RE.test(v.duelGrade)) {

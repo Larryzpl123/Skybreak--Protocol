@@ -33,6 +33,7 @@ import { Lobby } from './lobby.js';
 import { View, installTurnedScroll } from './view.js';
 import { standings } from './versus.js';
 import { Duelist, Ladder, ladderMap } from './ladder.js';
+import { Music } from './music.js';
 
 // Load the save first (save.txt or browser storage); the best score and the last hangar plane come from here
 await Save.load();
@@ -654,6 +655,7 @@ function showPauseMenu() {
     : testFlight ? 'Test flight' : 'Training';
   $('pausePerf').textContent = Quality.readout();
   $('pauseSound').textContent = `Sound: ${Sound.on() ? 'ON' : 'OFF'}`;
+  renderPauseMusic();
   $('pauseNote').textContent = ladder.active ? 'Restart starts this level over. End run goes back to the hangar (your ladder progress is kept).'
     : real ? 'Restart and End run need two clicks. Both count like being shot down: this run\'s score is saved.' : '';
 }
@@ -1302,7 +1304,32 @@ document.getElementById('hgFlip').onclick = () => { if (touch) touch.flipScreen(
 started = true;
 onViewChange();
 document.getElementById('pauseResume').onclick = () => resumeGame();
-document.getElementById('pauseSound').onclick = () => { Sound.toggle(); document.getElementById('pauseSound').textContent = `Sound: ${Sound.on() ? 'ON' : 'OFF'}`; document.getElementById('hgSound').textContent = `Sound: ${Sound.on() ? 'ON' : 'OFF'}`; };
+document.getElementById('pauseSound').onclick = () => { Sound.toggle(); document.getElementById('pauseSound').textContent = `Sound: ${Sound.on() ? 'ON' : 'OFF'}`; hangar.refreshSound(); };
+
+/* ---------- Music (music.js): a row in the pause menu, and the song's name for a moment when a new one starts ---------- */
+function renderPauseMusic() {
+  const $ = id => document.getElementById(id);
+  $('pauseMusic').classList.toggle('show', Music.tracks.length > 0);
+  $('pmName').textContent = Music.nowName() ? '\u266a ' + Music.nowName() : '\u266a';
+  $('pmPlay').textContent = Music.playing() ? '\u23f8' : '\u25b6';
+}
+document.getElementById('pmPlay').onclick = () => Music.toggle();
+document.getElementById('pmPrev').onclick = () => Music.prev();
+document.getElementById('pmNext').onclick = () => Music.next();
+let lastSong = -1, songTimer = 0;
+Music.onChange(() => {
+  renderPauseMusic();
+  const i = Music.playing() ? Music.list.current : -1;
+  if (i >= 0 && i !== lastSong && !hangar.active) {
+    const tag = document.getElementById('nowPlaying');
+    tag.textContent = '\u266a ' + Music.nowName();
+    tag.classList.add('show');
+    clearTimeout(songTimer);
+    songTimer = setTimeout(() => tag.classList.remove('show'), 4000);
+  }
+  if (i >= 0) lastSong = i;
+});
+Music.init();
 document.getElementById('pauseRestart').onclick = () => confirmClick('pauseRestart', pauseRestart);
 document.getElementById('pauseEnd').onclick = () => confirmClick('pauseEnd', pauseEnd);
 document.getElementById('pauseHangar').onclick = () => { hidePause(); if (training) endTraining(); else enterHangar(); };

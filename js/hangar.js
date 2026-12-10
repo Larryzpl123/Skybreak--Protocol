@@ -21,6 +21,9 @@ import { BIOMES, BIOME_KEYS } from './terrain.js';
 import { mapForDay, randomMap, mapLabel, dayString } from './maps.js';
 import { testPlane, duelSeries, sliced, mulberry32, planeKey, TEST_VERSION } from './planetest.js';
 import { PRESET_TESTS } from './presettests.js';
+import { Music } from './music.js';
+
+const MUSIC_MODE_BTN = { hgMusicOne: 'one', hgMusicOrder: 'order', hgMusicShuffle: 'shuffle' };   // the Music window's mode buttons
 
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
@@ -376,13 +379,13 @@ export class Hangar {
 
   // one of the hangar's windows is open (main.js stops drawing the 3D plane behind it)
   modalOpen() {
-    return ['hgRunsBox', 'hgBoardBox', 'hgPilotBox', 'hgCoopBox', 'hgInstallBox', 'hgShareBox', 'hgAiBox', 'hgDuelBox', 'hgBackupBox'].some(id => this.$(id).style.display === 'block');
+    return ['hgRunsBox', 'hgBoardBox', 'hgPilotBox', 'hgCoopBox', 'hgInstallBox', 'hgShareBox', 'hgAiBox', 'hgMusicBox', 'hgDuelBox', 'hgBackupBox'].some(id => this.$(id).style.display === 'block');
   }
 
   onKey(e) {
     const k = e.key.toLowerCase();
     // while the stats box is open, keys belong to it (Cmd+C must not pick parts or start a flight); Esc closes it
-    for (const box of ['hgRunsBox', 'hgBoardBox', 'hgPilotBox', 'hgCoopBox', 'hgInstallBox', 'hgShareBox', 'hgAiBox', 'hgDuelBox', 'hgBackupBox']) {
+    for (const box of ['hgRunsBox', 'hgBoardBox', 'hgPilotBox', 'hgCoopBox', 'hgInstallBox', 'hgShareBox', 'hgAiBox', 'hgMusicBox', 'hgDuelBox', 'hgBackupBox']) {
       if (this.$(box).style.display === 'block') {
         if (k === 'escape') this.$(box).style.display = 'none';
         return;
@@ -613,6 +616,7 @@ export class Hangar {
   applyTheme() {
     const light = this.isLight();
     this.$('hangar').classList.toggle('light', light);
+    const app = this.$('app'); if (app) app.classList.toggle('light', light);   // the in-game menus follow (index.html #app.light)
     this.scene.background = new THREE.Color(light ? 0xdde5ec : 0x121a24);
     this.setGrid(light);
     this.hoverBox.material.color = new THREE.Color(light ? 0x1d2b38 : 0xffffff);
@@ -624,6 +628,49 @@ export class Hangar {
     Save.data.theme = this.isLight() ? 'dark' : 'light';   // from now on the pick sticks, whatever the system does
     Save.write();
     this.applyTheme();
+  }
+
+  // the Sound button shows the current state, like the theme button: a speaker, or a crossed-out speaker when muted
+  refreshSound() {
+    const b = this.$('hgSound'), on = Sound.on();
+    b.textContent = on ? '\ud83d\udd0a' : '\ud83d\udd07';
+    b.title = on ? 'Sound effects on. Click to mute' : 'Sound effects muted. Click to turn on';
+  }
+
+  /* ---------- Music (music.js): the player's own songs ---------- */
+  wireMusic() {
+    this.$('hgMusicBtn').onclick = () => { this.$('hgMusicBox').style.display = 'block'; this.renderMusic(); };
+    this.$('hgMusicClose').onclick = () => { this.$('hgMusicBox').style.display = 'none'; };
+    // Chrome / Edge pick a real folder; other browsers use the folder input (must be clicked inside the click itself)
+    this.$('hgMusicPick').onclick = () => { if (Music.canPickFolder()) Music.pickFolder(); else this.$('hgMusicDir').click(); };
+    this.$('hgMusicPickFiles').onclick = () => this.$('hgMusicFiles').click();
+    for (const id of ['hgMusicDir', 'hgMusicFiles']) {
+      this.$(id).onchange = () => { const inp = this.$(id); Music.fromFiles(inp.files); inp.value = ''; };
+    }
+    this.$('hgMusicAllow').onclick = () => Music.allow();
+    this.$('hgMusicPlay').onclick = () => Music.toggle();
+    this.$('hgMusicPrev').onclick = () => Music.prev();
+    this.$('hgMusicNext').onclick = () => Music.next();
+    for (const [id, mode] of Object.entries(MUSIC_MODE_BTN)) this.$(id).onclick = () => Music.setMode(mode);
+    this.$('hgMusicVol').oninput = () => Music.setVol(this.$('hgMusicVol').value / 100);
+    Music.onChange(() => this.renderMusic());
+  }
+  renderMusic() {
+    const s = Music.settings(), n = Music.tracks.length;
+    const status = Music.state === 'ready' ? `${n} song${n === 1 ? '' : 's'}${Music.folder ? ` from "${Music.folder}"` : ''}`
+      : Music.state === 'allow' ? `Your folder "${Music.folder}" is remembered: press Allow to play it again.`
+      : Music.state === 'again' ? 'This browser can\'t remember a folder: choose it again.'
+      : 'No songs yet. Choose a folder of music (mp3, m4a, wav, ogg, flac).';
+    this.$('hgMusicStatus').textContent = status;
+    this.$('hgMusicAllow').style.display = Music.state === 'allow' ? '' : 'none';
+    if (Music.state === 'allow') this.$('hgMusicAllow').textContent = `Allow "${Music.folder}"`;
+    this.$('hgMusicNow').textContent = Music.nowName() || '-';
+    this.$('hgMusicPlay').textContent = Music.playing() ? '\u23f8' : '\u25b6';
+    for (const id of ['hgMusicPrev', 'hgMusicPlay', 'hgMusicNext']) this.$(id).disabled = !n;
+    for (const [id, mode] of Object.entries(MUSIC_MODE_BTN)) this.$(id).classList.toggle('on', mode === s.mode);
+    if (document.activeElement !== this.$('hgMusicVol')) this.$('hgMusicVol').value = Math.round(s.vol * 100);
+    this.$('hgMusicBtn').classList.toggle('on', Music.playing());
+    this.$('hgMusicBtn').title = Music.playing() ? `Playing: ${Music.nowName()}` : 'Music: play your own songs';
   }
 
   /* ---------- sharing planes ---------- */
@@ -1024,9 +1071,9 @@ export class Hangar {
     this.$('hgBoardReroll').onclick = () => this.rerollCallsign();
     this.$('hgBoardLock').onclick = () => this.lockCallsign();
     this.$('hgBoardBackup').onclick = () => this.openBackup();
-    const soundLabel = () => `Sound: ${Sound.on() ? 'ON' : 'OFF'}`;
-    this.$('hgSound').textContent = soundLabel();
-    this.$('hgSound').onclick = () => { Sound.unlock(); Sound.toggle(); this.$('hgSound').textContent = soundLabel(); };
+    this.refreshSound();
+    this.$('hgSound').onclick = () => { Sound.unlock(); Sound.toggle(); this.refreshSound(); };
+    this.wireMusic();
     // the button names the setting (Auto / High / Low); what Auto chose is in its tooltip and on the pause screen
     const gfx = () => {
       const s = Quality.setting();

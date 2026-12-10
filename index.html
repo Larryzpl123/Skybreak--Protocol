@@ -467,7 +467,7 @@
   /* ---------- Hangar light theme (#hangar.light, the sun / moon button; hangar.js applyTheme) ----------
      Only the hangar: the flight HUD stays dark-on-sky. Colors the dark theme hard-codes are redone here. */
   #hangar.light{--ink:#18232e;--dim:#5a6b7b;--accent:#08916a;--warn:#cf3a2a;--gold:#9a7000;color:var(--ink)}
-  #hgTheme{font-size:14px;line-height:1;padding:5px 9px}
+  .hgIcon{font-size:14px;line-height:1;padding:5px 9px}
   #hangar.light .hgPanel{background:rgba(250,252,254,.9);border-color:rgba(30,60,90,.16);box-shadow:0 4px 16px rgba(20,40,60,.08)}
   #hangar.light .hgBtn,#hangar.light .hgSel{background:rgba(20,45,70,.05);border-color:rgba(30,60,90,.2)}
   #hangar.light .hgBtn:hover{background:rgba(20,45,70,.11)}
@@ -505,6 +505,35 @@
   #hangar.light .rsChip,#hangar.light .coopP{background:rgba(20,45,70,.05)}
   #hangar.light .rsP,#hangar.light .coopP span{border-color:rgba(20,45,70,.2)}
   #hangar.light #hgPilotLock.armed,#hangar.light #hgBoardLock.armed{color:var(--warn)}
+
+  /* ---------- Music (music.js) ---------- */
+  #hgMusicStatus{font-size:12.5px;color:var(--dim);margin-top:8px;min-height:16px;line-height:1.45}
+  #hgMusicNow{font-size:15px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mBtns .hgBtn{font-size:15px;padding:6px 14px} .mModes .hgBtn{flex:1}
+  .mVolL{font-size:12px;color:var(--dim)} #hgMusicVol{flex:1;accent-color:var(--accent)}
+  #pauseMusic{display:none;align-items:center;gap:6px;margin-top:12px;font-size:12.5px;color:var(--dim)}
+  #pauseMusic.show{display:flex} #pmName{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+  #pauseMusic .hgBtn{padding:5px 10px;font-size:13px}
+  #nowPlaying{position:absolute;left:50%;top:14px;transform:translateX(-50%);font-size:12.5px;font-weight:600;letter-spacing:.04em;
+    padding:5px 12px;border-radius:99px;background:rgba(8,14,22,.6);border:1px solid rgba(102,255,204,.35);color:var(--accent);
+    white-space:nowrap;max-width:60cqw;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .4s;pointer-events:none}
+  #nowPlaying.show{opacity:1}
+  body.touch #nowPlaying{top:48px}
+
+  /* ---------- In-game light theme: the menus only (pause, results, training, co-op down, versus pause), same setting
+     as the hangar (#app.light, hangar.js applyTheme). The live HUD stays dark so it reads over any sky. ---------- */
+  #app.light :is(#pauseBox,#over,#vsPause,#coopDown,#tutBox){--ink:#18232e;--dim:#5a6b7b;--accent:#08916a;--warn:#cf3a2a;--gold:#9a7000;color:var(--ink)}
+  #app.light #pauseBox{background:rgba(214,223,232,.5)}
+  #app.light :is(#pauseMenu,#vsPause,#coopDown,#tutBox){background:rgba(250,252,254,.96);box-shadow:0 12px 40px rgba(20,40,60,.22)}
+  #app.light :is(#pauseMenu,#tutBox){border-color:rgba(8,145,106,.45)}
+  #app.light #pauseCount{text-shadow:0 0 24px rgba(255,255,255,.8)}
+  #app.light #over{background:rgba(230,236,242,.92)}
+  #app.light #diag{background:rgba(255,255,255,.8);border-color:rgba(30,60,90,.16)}
+  #app.light :is(#pauseBox,#over,#vsPause,#coopDown,#tutBox) .hgBtn{background:rgba(20,45,70,.05);border-color:rgba(30,60,90,.2)}
+  #app.light :is(#pauseBox,#over,#vsPause,#coopDown,#tutBox) .hgBtn:hover{background:rgba(20,45,70,.11)}
+  #app.light :is(#pauseBox,#over,#vsPause,#coopDown,#tutBox) .hgBtn.on{border-color:var(--accent);color:var(--accent);background:rgba(8,145,106,.08)}
+  #app.light .pbBtns .hgBtn.armed{background:rgba(207,58,42,.12);border-color:var(--warn);color:var(--warn)}
+  #app.light #tutBar{background:rgba(20,45,70,.12)}
 
   /* low altitude warning */
   #pullup{position:absolute;left:50%;top:64%;transform:translateX(-50%);display:none;
@@ -583,6 +612,8 @@
         <button id="pauseHangar" class="hgBtn">Back to the hangar</button>
         <button id="pauseSound" class="hgBtn">Sound: ON</button>
       </div>
+      <div id="pauseMusic"><span id="pmName"></span>
+        <button id="pmPrev" class="hgBtn" title="Previous">&#9198;</button><button id="pmPlay" class="hgBtn" title="Play / pause">&#9654;</button><button id="pmNext" class="hgBtn" title="Next">&#9197;</button></div>
       <div id="pauseNote"></div>
       <div id="pausePerf"></div>
       <div class="keysOnly" style="font-size:11.5px;color:var(--dim);margin-top:8px">Esc or P: resume</div>
@@ -641,6 +672,7 @@
   <div id="radarWrap"><canvas id="radar" width="132" height="132"></canvas></div>
 
   <div id="msg"></div>
+  <div id="nowPlaying"></div>
   <div id="pullup">&#9650; PULL UP &#9650;</div>
 </div>
 
@@ -688,9 +720,10 @@
     <button id="hgClear" class="hgBtn">Clear</button>
     <div class="hgSep"></div>
     <button id="hgTraining" class="hgBtn" title="Replay the flight training">Training</button>
-    <button id="hgSound" class="hgBtn" title="Sound on or off">Sound: ON</button>
+    <button id="hgSound" class="hgBtn hgIcon" title="Sound effects on. Click to mute">&#128266;</button>
+    <button id="hgMusicBtn" class="hgBtn hgIcon" title="Music: play your own songs">&#127925;</button>
     <button id="hgGfx" class="hgBtn" title="Graphics. Auto: high, unless this device measured too slow (then low). Click to switch">Graphics: Auto</button>
-    <button id="hgTheme" class="hgBtn" title="Dark theme. Click for light">&#127769;</button>
+    <button id="hgTheme" class="hgBtn hgIcon" title="Dark theme. Click for light">&#127769;</button>
     <button id="hgRemove" class="hgBtn touchOnly" title="Tap parts to remove them">Remove: OFF</button>
     <button id="hgFlip" class="hgBtn touchOnly" style="display:none" title="The game is upside down: turn it round">Flip</button>
     <button id="hgInstall" class="hgBtn touchOnly" style="display:none" title="Play full screen from your Home Screen">Full screen</button>
@@ -855,6 +888,33 @@
     <div class="hgTipBtns"><button id="hgAiClose" class="hgBtn">Close</button></div>
   </div>
 
+  <div id="hgMusicBox" class="hgModal" style="width:min(460px,90cqw)">
+    <div class="hgHead">&#127925; MUSIC</div>
+    <div class="shNote">Your own songs, played from this device while you fly. Nothing is uploaded.</div>
+    <div class="shRow">
+      <button id="hgMusicPick" class="hgBtn on">&#128193; Choose a folder</button>
+      <button id="hgMusicPickFiles" class="hgBtn">Choose songs</button>
+      <button id="hgMusicAllow" class="hgBtn" style="display:none">Allow</button>
+    </div>
+    <input type="file" id="hgMusicDir" webkitdirectory multiple style="display:none">
+    <input type="file" id="hgMusicFiles" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" style="display:none">
+    <div id="hgMusicStatus"></div>
+    <div class="hgHead" style="margin-top:14px">NOW PLAYING</div>
+    <div id="hgMusicNow">-</div>
+    <div class="shRow mBtns">
+      <button id="hgMusicPrev" class="hgBtn" title="Previous">&#9198;</button>
+      <button id="hgMusicPlay" class="hgBtn" title="Play / pause">&#9654;</button>
+      <button id="hgMusicNext" class="hgBtn" title="Next">&#9197;</button>
+    </div>
+    <div class="shRow mModes">
+      <button id="hgMusicOne" class="hgBtn" data-mode="one">Repeat one</button>
+      <button id="hgMusicOrder" class="hgBtn" data-mode="order">In order</button>
+      <button id="hgMusicShuffle" class="hgBtn" data-mode="shuffle">Shuffle</button>
+    </div>
+    <div class="shRow"><span class="mVolL">Volume</span><input id="hgMusicVol" type="range" min="0" max="100" step="1"></div>
+    <div class="hgTipBtns"><button id="hgMusicClose" class="hgBtn">Close</button></div>
+  </div>
+
   <div id="hgCoopBox" class="hgModal" style="width:min(480px,86cqw)">
     <div class="hgHead">&#128101; MULTIPLAYER <span class="hgSub">2 to 4 players</span></div>
     <div id="coopMenu">
@@ -917,7 +977,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-12-10a';
+  window.__EXPECT_BUILD = '2026-12-10b';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.
@@ -971,7 +1031,7 @@
   (function () {
     var MODULES = ['main', 'config', 'terrain', 'plane', 'weapons', 'enemies', 'waves', 'hud', 'hangar',
                    'parts', 'spec', 'partMesh', 'struts', 'pick', 'blueprint', 'save', 'powerups', 'tutorial', 'leaderboard', 'weather', 'maps', 'touch',
-                   'net', 'coop', 'lobby', 'view', 'versus', 'share', 'ladder', 'autopilot', 'planetest', 'duel', 'rand', 'quality', 'sound', 'effects', 'sky', 'aiprompt', 'presettests'];
+                   'net', 'coop', 'lobby', 'view', 'versus', 'share', 'ladder', 'autopilot', 'planetest', 'duel', 'rand', 'quality', 'sound', 'effects', 'sky', 'aiprompt', 'presettests', 'music'];
     var imports = { three: 'https://unpkg.com/three@0.169.0/build/three.module.js' };
     MODULES.forEach(function (m) {
       imports['./js/' + m + '.js'] = './js/' + m + '.js?v=' + window.__EXPECT_BUILD;
