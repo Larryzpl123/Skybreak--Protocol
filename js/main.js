@@ -322,7 +322,7 @@ function showOver(acc) {
   $('finalBest').textContent = best;
 
   // ---- cause of death and damage sources ----
-  const causeTxt = { ENDED: 'YOU ENDED THE RUN', TERRAIN: 'CRASHED INTO THE GROUND', BUILDING: 'FLEW INTO A BUILDING', TREE: 'FLEW INTO A TREE', COLLISION: 'MID-AIR COLLISION', DRONE: 'BLOWN UP BY A KAMIKAZE DRONE', LIGHTNING: 'STRUCK BY LIGHTNING' };
+  const causeTxt = { BLADE: 'CUT DOWN BY A BLADE', ENDED: 'YOU ENDED THE RUN', TERRAIN: 'CRASHED INTO THE GROUND', BUILDING: 'FLEW INTO A BUILDING', TREE: 'FLEW INTO A TREE', COLLISION: 'MID-AIR COLLISION', DRONE: 'BLOWN UP BY A KAMIKAZE DRONE', LIGHTNING: 'STRUCK BY LIGHTNING' };
   $('finalCause').textContent = causeTxt[plane.deathCause] || 'SHOT DOWN BY ENEMY FIRE';
 
   const tot = diag.bullet + diag.ram + diag.drone + diag.terrain || 1;
@@ -783,8 +783,9 @@ function updateLadder(dt) {
   if (plane.alive && input.missile && missileTarget) launchMissiles(foes, missileTarget);
   weapons.update(dt, { enemies: foes, plane, onEnemyHit: ladderHit, onPlayerHit });
   if (duelist) duelist.update(dt, plane, weapons);
+  weapons.bladeStrike(plane, duelist && duelist.alive ? [duelist] : [], ladderHit, dt);   // blades cut the AI too
   if (plane.ramCd > 0) plane.ramCd -= dt;
-  if (duelist && duelist.alive && plane.alive && plane.ramCd <= 0) {
+  if (duelist && duelist.alive && plane.alive && plane.ramCd <= 0 && !weapons.justCut(duelist)) {
     const rr = duelist.radius + plane.P.radius;
     if (duelist.pos.distanceToSquared(plane.pos) < rr * rr) {
       plane.ramCd = CFG.plane.ramCooldown;
@@ -901,7 +902,7 @@ function aim(enemies) {
   leadPoint = null;
   if (target) {
     const tv = target.vel ? target.vel.clone() : new THREE.Vector3();
-    leadPoint = interceptPoint(plane.pos, CFG.gun.speed, target.pos, tv);
+    leadPoint = interceptPoint(plane.pos, plane.P.shotSpeed || CFG.gun.speed, target.pos, tv);   // (railgun-only: for its slugs)
   }
 }
 
@@ -942,6 +943,7 @@ function update(dt) {
     ev = waves.update(dt, plane, weapons);
     wingman.update(dt, plane, waves.enemies, weapons);
     weapons.missileMul = 1 + Math.max(0, waves.wave - 1) * CFG.missile.damagePerWave;   // missiles keep up with enemy hp
+    weapons.bladeMul = weapons.missileMul;                                                // and so do blades
   }
   if (ev === 'wave-start' && coop.active && !plane.alive) {
     coopRespawn();                                  // co-op host: back in the fight
@@ -986,14 +988,14 @@ function update(dt) {
       if (n.lengthSq() < 1e-6) n.set(0, 1, 0);
       n.normalize();
       plane.pos.copy(e.pos).addScaledVector(n, rr + 6);
-      if (plane.ramCd <= 0) {
+      if (plane.ramCd <= 0 && !weapons.justCut(e)) {
         onPlayerHit(e.ramDamage, 'COLLISION');
         plane.ramCd = CFG.plane.ramCooldown;
         shakeT = 0.3;
       }
     } else {
       // a kamikaze drone always explodes on you, even inside the ram cooldown (that is its whole job)
-      if (plane.ramCd <= 0 || e.type === 'drone') {
+      if ((plane.ramCd <= 0 || e.type === 'drone') && !weapons.justCut(e)) {
         onPlayerHit(e.ramDamage, e.type === 'drone' ? 'DRONE' : 'COLLISION');
         plane.ramCd = CFG.plane.ramCooldown;
         if (e.type === 'drone') shakeT = 0.35;

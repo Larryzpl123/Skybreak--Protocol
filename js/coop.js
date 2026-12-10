@@ -36,7 +36,11 @@ export class RemotePlane {
     this.parts = parts || [];
     // hit size from their build, the same number their own game uses (bigger planes are easier to hit)
     if (this.parts.length) {
-      try { this.P.radius = specFromStats(computeStats(this.parts.map(([type, x, y, z]) => ({ type, x, y, z })))).radius; } catch {}
+      try {
+        const sp = specFromStats(computeStats(this.parts.map(([type, x, y, z]) => ({ type, x, y, z }))));
+        this.P.radius = sp.radius;
+        this.P.bladeMounts = sp.bladeMounts; this.P.bladeDamageMul = sp.bladeDamageMul;   // (versus: their blades can cut me)
+      } catch {}
     }
     this.radius = this.P.radius;
     const built = this.parts.length ? buildBlueprintMesh(this.parts.map(([type, x, y, z]) => ({ type, x, y, z }))) : null;
@@ -267,7 +271,7 @@ export class Coop {
       case 'bl': {                                         // a teammate's blade cut an enemy
         if (!this.isHost) return;
         const e = g.waves.enemies.find(x => x.id === m.id && x.alive);
-        if (e) g.onEnemyHit(e, Math.min(Number(m.d) || 0, CFG.blade.damage), e.pos);
+        if (e) g.onEnemyHit(e, Math.min(Number(m.d) || 0, CFG.blade.damage) * g.weapons.bladeMul, e.pos);   // (the guest sends the wave-1 cut; my wave scales it)
         return;
       }
       case 'ram': {
@@ -460,8 +464,8 @@ export class Coop {
         if (e.solid) {
           _v.copy(p.pos).sub(e.pos).normalize();
           p.pos.copy(e.pos).addScaledVector(_v, rr + 6);
-          if (p.ramCd <= 0) { g.onPlayerHit(e.ramDamage, 'COLLISION'); p.ramCd = CFG.plane.ramCooldown; }
-        } else if (!e.rammed && (p.ramCd <= 0 || e.type === 'drone')) {
+          if (p.ramCd <= 0 && !g.weapons.justCut(e)) { g.onPlayerHit(e.ramDamage, 'COLLISION'); p.ramCd = CFG.plane.ramCooldown; }
+        } else if (!e.rammed && (p.ramCd <= 0 || e.type === 'drone') && !g.weapons.justCut(e)) {
           e.rammed = true;
           g.onPlayerHit(e.ramDamage, e.type === 'drone' ? 'DRONE' : 'COLLISION');
           p.ramCd = CFG.plane.ramCooldown;

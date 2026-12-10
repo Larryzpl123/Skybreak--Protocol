@@ -3,7 +3,8 @@
 // Geometries and materials are cached per type. The hangar rebuilds on every edit, so without caching it would leak GPU memory.
 
 import * as THREE from 'three';
-import { CELL, PARTS, cellKey } from './parts.js';
+import { CELL, PARTS, cellKey, bladeDir } from './parts.js';
+import { CFG } from './config.js';
 import { computeStruts } from './struts.js';
 
 const S = CELL * 0.92;             // blocks are slightly smaller than a cell, leaving a small gap so you can see the individual pieces
@@ -140,13 +141,15 @@ export function buildPart(type) {
       break;
     }
     case 'blade': {
-      // a mount and a flat, pointed blade sticking out (toward the outside: struts and mirroring keep it facing out)
+      // a mount and a long, flat, pointed blade sticking out of one side of the cell (buildBlueprintMesh turns it the
+      // way parts.js bladeDir says). Its length is the hit edge's (CFG.blade.length): what you see is what cuts.
+      const L = CFG.blade.length, tipL = 3.5, base = CELL * 0.5;
       g.add(new THREE.Mesh(geo('bladeMount', () => new THREE.BoxGeometry(S * 0.5, S * 0.5, S * 0.5)), mat(0x4a4f5c)));
-      const blade = new THREE.Mesh(geo('bladeEdge', () => new THREE.BoxGeometry(S * 0.75, S * 0.06, S * 0.62)), mat(d.color));
-      blade.position.set(S * 0.6, 0, 0);
+      const blade = new THREE.Mesh(geo('bladeEdge' + L, () => new THREE.BoxGeometry(L - tipL, S * 0.06, S * 0.42)), mat(d.color));
+      blade.position.set(base + (L - tipL) / 2, 0, 0);
       g.add(blade);
-      const tip = new THREE.Mesh(geo('bladeTip', () => new THREE.ConeGeometry(S * 0.44, S * 0.7, 4)), mat(d.color));
-      tip.position.set(S * 1.3, 0, 0);
+      const tip = new THREE.Mesh(geo('bladeTip', () => new THREE.ConeGeometry(S * 0.3, tipL, 4)), mat(d.color));
+      tip.position.set(base + L - tipL / 2, 0, 0);
       tip.rotation.z = -Math.PI / 2;     // point it to +x
       tip.scale.set(0.14, 1, 1);         // and flat, like the blade (local x is the world's up after that turn)
       g.add(tip);
@@ -166,7 +169,10 @@ export function buildBlueprintMesh(parts) {
   for (const p of parts) {
     const { group, spinner } = buildPart(p.type);
     group.position.set(p.x * CELL, p.y * CELL, p.z * CELL);
-    if (p.type === 'blade') group.rotation.y = p.x > 0 ? 0 : p.x < 0 ? Math.PI : Math.PI / 2;   // the edge faces outward (forward on the centerline)
+    if (p.type === 'blade') {                                   // the way parts.js bladeDir says (what spec.js cuts with)
+      const d = bladeDir(p, parts);
+      group.rotation.y = d.dz ? Math.PI / 2 : d.dx > 0 ? 0 : Math.PI;
+    }
     group.userData.cell = { x: p.x, y: p.y, z: p.z };
     root.add(group);
     byCell.set(cellKey(p.x, p.y, p.z), group);

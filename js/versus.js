@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { spawnAltitude } from './terrain.js';
+import { bladeSegments, bladeTouch } from './weapons.js';
 
 const V = CFG.versus;
 const r1 = v => Math.round(v * 10) / 10;
@@ -153,7 +154,7 @@ export class Versus {
     const fresh = g.weapons.bullets.slice(nb);
     if (fresh.length) {
       this.send({ t: 'vsh', o: this.me, b: fresh.map(b => {
-        const s = [[r1(b.pos.x), r1(b.pos.y), r1(b.pos.z)], [r3(b.dir.x), r3(b.dir.y), r3(b.dir.z)], r1(b.dmg * V.gunMul)];
+        const s = [[r1(b.pos.x), r1(b.pos.y), r1(b.pos.z)], [r3(b.dir.x), r3(b.dir.y), r3(b.dir.z)], r1(b.dmg * (b.spd ? V.railMul : V.gunMul))];
         if (b.spd) s.push(b.spd);                         // a railgun slug: its speed
         return s;
       }) });
@@ -174,6 +175,19 @@ export class Versus {
           g.onPlayerHit(V.ramDamage, 'COLLISION', { owner: r.peer });
           p.ramCd = CFG.plane.ramCooldown;
         }
+      }
+    }
+
+    // other players' blades: the victim decides here too (their blade edges against my plane, where I see them)
+    if (p.alive) {
+      const cd = this.bladeCd || (this.bladeCd = new Map());
+      for (const [k, t] of cd) { if (t - dt <= 0) cd.delete(k); else cd.set(k, t - dt); }
+      for (const r of this.c.teammates()) {
+        if (!r.alive || !r.P.bladeMounts || !r.P.bladeMounts.length || cd.has(r.peer)) continue;
+        if (!bladeTouch(bladeSegments(r.P, r.pos, r.quat), p.pos, p.P.radius + CFG.blade.pad)) continue;
+        cd.set(r.peer, CFG.blade.cooldown);
+        g.onPlayerHit(CFG.blade.damage * (r.P.bladeDamageMul || 1) * V.bladeMul, 'BLADE', { owner: r.peer });
+        if (!p.alive) break;
       }
     }
 
@@ -308,7 +322,7 @@ export class Versus {
         relay();
         if (m.o === this.me || !Array.isArray(m.b)) return;
         // (the cap: a railgun slug is the hardest single shot there is)
-        for (const b of m.b.slice(0, 64)) g.weapons.addPvpShot(b[0], b[1], Math.min(b[2], b[3] ? CFG.rail.damage * V.gunMul : CFG.gun.damage * 3), m.o, Math.min(b[3] || 0, CFG.rail.speed));
+        for (const b of m.b.slice(0, 64)) g.weapons.addPvpShot(b[0], b[1], Math.min(b[2], b[3] ? CFG.rail.damage * V.railMul : CFG.gun.damage * 3), m.o, Math.min(b[3] || 0, CFG.rail.speed));
         return;
       case 'vms': {
         relay();

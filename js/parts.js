@@ -60,7 +60,7 @@ export const PARTS = {
   // (2026-12-10, peer feedback: more parts, especially weapons)
   railgun: {
     name: 'Railgun', key: '8',
-    desc: 'A slug that flies very fast and hits very hard, but reloads slowly. Fires with the cannon button. No tracking: lead your shot.',
+    desc: 'A slug that flies very fast, hits very hard and goes on through smaller enemies, but reloads slowly. Fires with the cannon button. No tracking: lead your shot.',
     load: 18, mass: 10, hp: 6, drag: 0.5, rail: 1, color: 0x2fd3e6,
   },
   aileron: {
@@ -70,10 +70,19 @@ export const PARTS = {
   },
   blade: {
     name: 'Blade', key: '0',
-    desc: 'A sharp edge. Clip an enemy with it and it takes heavy damage, while you take none. Best on the wing tips or the nose.',
+    desc: 'A long sharp edge. Fly an enemy into it: a heavy cut, and flying on through it costs you nothing. Points away from what it hangs on: forward in front of a part, sideways on a wing tip.',
     load: 6, mass: 5, hp: 10, drag: 0.4, blade: 1, color: 0xd9dee6,
   },
 };
+
+// Which way a blade points (dx, dz in cells): away from the part it hangs on. Mounted in front of something: forward.
+// Otherwise, off the centerline and hanging on a part further in (a wing tip): out to its side. Else forward.
+export function bladeDir(p, parts) {
+  const at = (x, y, z) => parts.some(q => q.x === x && q.y === y && q.z === z);
+  if (at(p.x, p.y, p.z + 1)) return { dx: 0, dz: -1 };
+  if (p.x !== 0 && at(p.x - Math.sign(p.x), p.y, p.z)) return { dx: Math.sign(p.x), dz: 0 };
+  return { dx: 0, dz: -1 };
+}
 
 export const PLACEABLE = ['structure', 'wing', 'prop', 'jet', 'cannon', 'pylon', 'armor', 'railgun', 'aileron', 'blade'];
 
@@ -144,7 +153,7 @@ export function computeStats(parts) {
     if (d.thrust) { thrust += d.thrust; engines.push({ type: d.engine, thrust: d.thrust }); }
     if (d.gun) cannons.push({ x: p.x, y: p.y, z: p.z });
     if (d.rail) rails.push({ x: p.x, y: p.y, z: p.z });
-    if (d.blade) blades.push({ x: p.x, y: p.y, z: p.z });
+    if (d.blade) blades.push({ x: p.x, y: p.y, z: p.z, ...bladeDir(p, parts) });
     if (d.aileron) aileronBoost += 0.06 + 0.015 * Math.abs(p.x);
     if (d.missiles) pylons++;
     if (d.budget) { budget += d.budget; cores++; }
@@ -210,8 +219,8 @@ export function validate(parts, stats = computeStats(parts), { creative = false 
     errors.push(`Too heavy for its engines: thrust/weight ${stats.twr.toFixed(2)} (needs ${LIMITS.minTWR}+).`);
   if (stats.wings >= LIMITS.minWings && stats.wingLoading > LIMITS.maxWingLoading)
     errors.push(`Wings too small for this weight: wing loading ${stats.wingLoading.toFixed(1)} (max ${LIMITS.maxWingLoading}).`);
-  if (!stats.cannons.length && !stats.pylons && !(stats.rails || []).length)
-    errors.push('No weapons. Add a Cannon, a Railgun or a Missile Pylon.');
+  if (!stats.cannons.length && !stats.pylons && !(stats.rails || []).length && !(stats.blades || []).length)
+    errors.push('No weapons. Add a Cannon, a Railgun, a Missile Pylon or a Blade.');
 
   if (stats.col) {
     if (stats.margin < LIMITS.stableBand[0])

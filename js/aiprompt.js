@@ -44,7 +44,7 @@ export function aiPrompt() {
     'RULES THE PLANE MUST PASS (the game will not let it take off otherwise)',
     '1. Exactly one Core (c). Put it at 0,0,0.',
     `2. The load of all parts added together is at most ${budget}.`,
-    `3. At least one engine (${LETTER.prop} or ${LETTER.jet}), at least ${LIMITS.minWings} wings (${LETTER.wing}), and at least one weapon (${LETTER.cannon}, ${LETTER.railgun} or ${LETTER.pylon}).`,
+    `3. At least one engine (${LETTER.prop} or ${LETTER.jet}), at least ${LIMITS.minWings} wings (${LETTER.wing}), and at least one weapon (${LETTER.cannon}, ${LETTER.railgun}, ${LETTER.pylon} or ${LETTER.blade}).`,
     `4. Thrust-to-weight: total thrust / total mass must be at least ${LIMITS.minTWR}.`,
     `5. Wing loading: total mass / total wing area must be at most ${LIMITS.maxWingLoading}.`,
     '',

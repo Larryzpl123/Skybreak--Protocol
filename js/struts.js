@@ -25,7 +25,7 @@ export const HALF = {
   pylon:     [S * 0.16, S * 0.16, S * 0.55],        // missile body
   railgun:   [S * 0.31, S * 0.25, S * 0.4],         // the base block (the rails stick out in front, like a cannon barrel)
   aileron:   [CELL * 0.5, S * 0.08, CELL * 0.45],   // a thin plate, like a wing
-  blade:     [S * 0.25, S * 0.25, S * 0.25],        // the mount (the blade itself sticks out of the cell, outward)
+  blade:     [S * 0.25, S * 0.25, S * 0.25],        // the mount (the blade itself sticks out of the cell)
 };
 
 export const SEAM = CELL - S;          // normal seam of about 0.4, no strut needed

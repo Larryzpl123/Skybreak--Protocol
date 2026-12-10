@@ -117,9 +117,15 @@ export function specFromStats(s) {
     cannonMounts: s.cannons.map(c => ({ x: c.x * CELL, y: c.y * CELL, z: c.z * CELL - CELL * 0.8 })),
     railMounts: (s.rails || []).map(c => ({ x: c.x * CELL, y: c.y * CELL, z: c.z * CELL - CELL })),
     railDamageMul: nRails ? Math.pow(nRails, 0.7) / nRails : 1,
-    // a blade's edge: the outer side of its cell (wing tip blades cut outward, a nose blade forward)
-    bladeMounts: (s.blades || []).map(c => ({ x: c.x * CELL + Math.sign(c.x) * CELL * 0.5, y: c.y * CELL, z: c.z * CELL - (c.x === 0 ? CELL * 0.5 : 0) })),
-    bladeDamageMul: nBlades ? Math.pow(nBlades, 0.7) / nBlades : 1,
+    // a blade: from the side of its cell it points out of, CFG.blade.length long (d = the way it points, plane-local;
+    // parts.js bladeDir: a blade in front of a part points forward like a lance, one on a wing tip points out sideways)
+    bladeMounts: (s.blades || []).map(c => {
+      const dx = c.dx || 0, dz = c.dz === undefined ? -1 : c.dz;
+      return { x: c.x * CELL + dx * CELL * 0.5, y: c.y * CELL, z: c.z * CELL + dz * CELL * 0.5, dx, dz };
+    }),
+    // what the gold lead ring aims for: cannon bullets, or a railgun slug on a plane with railguns and no cannon
+    shotSpeed: nGuns || !nRails ? CFG.gun.speed : CFG.rail.speed,
+    bladeDamageMul: 1,      // (not sublinear: one enemy is cut once per CFG.blade.cooldown whatever the number of blades, so more blades only reach more)
     // the plane's outer points (wing tips, nose, tail, belly), plane-local: these touching the ground is a crash too
     // (reported: a long-winged plane skimming the ground with its wings in the ground; only the middle counted)
     tips: (s.tips || []).map(t => ({ x: t.x * CELL, y: t.y * CELL, z: t.z * CELL })),

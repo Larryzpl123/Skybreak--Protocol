@@ -25,7 +25,7 @@ import { setRand } from './rand.js';
 
 export const GRADES = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 // bump when the test changes (pilot, rules, grades), so old saved grades are not shown as current
-export const TEST_VERSION = 7;            // 5: missiles rebalanced (reload, bosses, versus damage); 6: the Ace starts slower; 7: Focus and Piercing drops (2026-12-10)
+export const TEST_VERSION = 8;            // 8: blades reworked (long edge, wave-scaled, they cut in duels), railgun 0.9 s and piercing, its duel damage fixed (2026-12-10); 5: missiles rebalanced (reload, bosses, versus damage); 6: the Ace starts slower; 7: Focus and Piercing drops (2026-12-10)
                                           // 4: own random source (three.js was eating into the seeded one); past
                                           //    wave 32 each wave adds a minute to the 15
                                           // 3: parts in a fixed order (the grade depended on their order); the forest
@@ -155,6 +155,7 @@ function waveRun(scene, spec, rng) {
       const prev = waves.wave;
       const ev = waves.update(DT, plane, weapons);
       weapons.missileMul = 1 + Math.max(0, waves.wave - 1) * CFG.missile.damagePerWave;
+      weapons.bladeMul = weapons.missileMul;
       if (ev === 'wave-start' && prev > 0) plane.heal(CFG.wave.clearHeal);
       weapons.bladeStrike(plane, waves.enemies, onEnemyHit, DT);
       if (plane.ramCd > 0) plane.ramCd -= DT;
@@ -165,9 +166,9 @@ function waveRun(scene, spec, rng) {
         if (e.solid) {
           const nrm = plane.pos.clone().sub(e.pos).normalize();
           plane.pos.copy(e.pos).addScaledVector(nrm, rr + 6);
-          if (plane.ramCd <= 0) { onPlayerHit(e.ramDamage); plane.ramCd = CFG.plane.ramCooldown; }
+          if (plane.ramCd <= 0 && !weapons.justCut(e)) { onPlayerHit(e.ramDamage); plane.ramCd = CFG.plane.ramCooldown; }
         } else {
-          if (plane.ramCd <= 0 || e.type === 'drone') { onPlayerHit(e.ramDamage); plane.ramCd = CFG.plane.ramCooldown; }
+          if ((plane.ramCd <= 0 || e.type === 'drone') && !weapons.justCut(e)) { onPlayerHit(e.ramDamage); plane.ramCd = CFG.plane.ramCooldown; }
           onEnemyHit(e, 9999);
         }
       }

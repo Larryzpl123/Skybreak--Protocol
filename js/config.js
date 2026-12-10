@@ -5,7 +5,7 @@ export const CFG = {
 
   // Build id: the self-check in index.html compares against this. A mismatch means the browser is running stale cached JS.
   // Whenever the code changes, bump this AND __EXPECT_BUILD in index.html.
-  build: '2026-12-10e',
+  build: '2026-12-10f',
 
 
   // ---------- Online leaderboard ----------
@@ -252,6 +252,8 @@ export const CFG = {
     respawnDelay: 3,
     spawnRadius: 1100,     // spawn points on a circle around the middle of the map, facing inward
     gunMul: 0.6,           // cannon damage x0.6 against players
+    railMul: 0.8,          // railgun slugs against players (a sniper shot: hits harder than the cannon's x0.6)
+    bladeMul: 0.6,         // blade cuts against players (blades work in versus and the AI Ladder since 2026-12-10)
     missileDamage: 90,     // 45 -> 90 (2026-11-03): a missile-only plane could hardly win a duel (10 %). Missiles homing
                            // on you now show a warning (MISSILE + distance + an arrow): a hard turn when you see it
                            // shakes one off (tested: breaking even at 300 m dodged every launch from 300 to 1400 m)
@@ -322,11 +324,17 @@ export const CFG = {
   },
 
   // ---------- Railgun and blade parts (2026-12-10) ----------
-  // Railgun: one slug per railgun, 2400 a second (cannon: 900), 110 damage, then 1.1 s to reload. Several railguns
-  // share the sublinear rule cannons use (n^0.7 total). Blade: 45 damage to an enemy within reach of a blade's edge,
-  // then that enemy can't be cut again for 0.5 s; the blade takes nothing.
-  rail: { speed: 2400, life: 1.0, damage: 110, cooldown: 1.1 },
-  blade: { damage: 45, reach: 9, cooldown: 0.5 },
+  // Railgun: one slug per railgun, 2400 a second (cannon: 900), 110 damage, then `cooldown` s to reload. Several
+  // railguns share the sublinear rule cannons use (n^0.7 total). A slug goes on through every enemy that is not solid
+  // (bombers and the boss stop it). Balanced against the cannon and missiles in the AI test (2026-12-10, 3 seeds, the
+  // same frame): 2 cannons 14.1 waves / 0.32 duels, 4 pylons 14.0 / 0.35, 2 railguns 12.8 / 0.32 (it was 10.0 / 0.30
+  // at 1.1 s and no piercing), 5 blades (the Swordfish) 14.1 / 0.41 (the first blade: wave 2, no duels won).
+  // Blade (reworked 2026-12-10): a long edge sticking out of its cell, `length` long. An enemy whose hit sphere comes
+  // within `pad` of that edge takes `damage`, then can't be cut by this plane again for `cooldown` s; the blade takes
+  // nothing. (The first blade was a point at the cell's edge: cutting meant flying as close as ramming, so it was
+  // just a ram that cost load.) Long enough to cut well clear of a collision.
+  rail: { speed: 2400, life: 1.0, damage: 110, cooldown: 0.9, pierce: true },
+  blade: { damage: 130, length: 28, pad: 8, cooldown: 0.5 },   // damage at wave 1: it grows with the wave like enemy hull (weapons.bladeMul)
 
   // ---------- Power-up effects ----------
   power: {

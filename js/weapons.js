@@ -22,6 +22,28 @@ function segDist2(a, b, c) {
   return _v2.copy(a).addScaledVector(_seg, t).distanceToSquared(c);
 }
 
+// A plane's blades in the world: [{ a, b }] edge segments (P = its spec, with bladeMounts; pos, quat = where it is)
+export function bladeSegments(P, pos, quat) {
+  const L = CFG.blade.length;
+  return (P.bladeMounts || []).map(m => {
+    const a = new THREE.Vector3(m.x, m.y, m.z).applyQuaternion(quat).add(pos);
+    const d = new THREE.Vector3(m.dx || 0, 0, m.dz || 0).applyQuaternion(quat);
+    return { a, b: a.clone().addScaledVector(d, L) };
+  });
+}
+// the point of an edge that touches a sphere (center c, radius r), or null
+export function bladeTouch(segs, c, r) {
+  for (const s of segs) {
+    if (segDist2(s.a, s.b, c) < r * r) {
+      _seg.copy(s.b).sub(s.a);
+      const L = _seg.lengthSq();
+      const t = L > 0 ? Math.max(0, Math.min(1, _v2.copy(c).sub(s.a).dot(_seg) / L)) : 0;
+      return s.a.clone().addScaledVector(_seg, t);
+    }
+  }
+  return null;
+}
+
 /* ================= Lead calculation =================
    Solve |targetPos + targetVel*t - shooterPos| = bulletSpeed*t
    for the intercept time t, then compute the point to aim at. Hitting moving targets depends on it. */
@@ -93,6 +115,7 @@ export class Weapons {
     this.enemyShots = [];    // enemy projectiles (in versus: other players' bullets, which only I check against my plane)
     this.pvpMissiles = [];   // versus: other players' missiles (homing on me, or just shown homing on someone else)
     this.missileMul = 1;     // missile damage multiplier for the current wave (set by main.js; bosses ignore it)
+    this.bladeMul = 1;       // blade damage multiplier: grows with the wave like enemy hull (set by main.js, planetest.js)
     this.shotsFired = 0;     // accuracy stats (for diagnostics)
     this.shotsHit = 0;
     this.volleys = 0;        // trigger pulls that fired (one per cooldown, however many cannons): trigger time for the aim hint
@@ -114,6 +137,7 @@ export class Weapons {
     this.shotsFired = 0; this.shotsHit = 0; this.volleys = 0;
     this.bladeCd.clear();
     this.missileMul = 1;                // a new run (or a test flight) starts at wave-1 missile damage
+    this.bladeMul = 1;
   }
 
   /* ---------- Player cannon ---------- */
@@ -184,22 +208,24 @@ export class Weapons {
     return mesh;
   }
 
-  /* ---------- Blades (part, 2026-12-10): an enemy that comes within reach of a blade's edge takes a heavy cut ---------- */
-  // Called every frame from the game (solo, co-op host and guest, the AI test). onCut(enemy, damage, where).
+  /* ---------- Blades (part, reworked 2026-12-10): an enemy that touches a blade's long edge takes a heavy cut ---------- */
+  // cut by my blades within the last CFG.blade.cooldown s: flying on into it then costs no ram damage (the blade went
+  // through first; "close in and you get hurt" was the first blade's worst problem)
+  justCut(e) { return this.bladeCd.has(e); }
+  // onCut(enemy, damage, where). Returns how many enemies were cut this frame.
   bladeStrike(plane, enemies, onCut, dt) {
     for (const [e, t] of this.bladeCd) { if (t - dt <= 0 || e.alive === false) this.bladeCd.delete(e); else this.bladeCd.set(e, t - dt); }
     const mounts = plane.P && plane.P.bladeMounts;
     if (!plane.alive || !mounts || !mounts.length) return 0;
     const B = CFG.blade;
-    const pts = mounts.map(m => new THREE.Vector3(m.x, m.y, m.z).applyQuaternion(plane.quat).add(plane.pos));
+    const segs = bladeSegments(plane.P, plane.pos, plane.quat);
     let cuts = 0;
     for (const e of enemies) {
       if (e.alive === false || this.bladeCd.has(e)) continue;   // (co-op guests' copies of the enemies have no alive flag)
-      const rr = (e.radius + B.reach) ** 2;
-      const hit = pts.find(p => p.distanceToSquared(e.pos) < rr);
-      if (!hit) continue;
+      const at = bladeTouch(segs, e.pos, e.radius + B.pad);
+      if (!at) continue;
       this.bladeCd.set(e, B.cooldown);
-      onCut(e, B.damage * (plane.P.bladeDamageMul || 1), hit);
+      onCut(e, B.damage * (plane.P.bladeDamageMul || 1) * this.bladeMul, at);
       cuts++;
     }
     return cuts;
@@ -317,10 +343,11 @@ export class Weapons {
           if (!e.alive || (b.passed && b.passed.has(e))) continue;
           const rr = e.radius + CFG.gun.radius + CFG.gun.hitPad;
           if ((from ? segDist2(from, b.pos, e.pos) : _v.copy(e.pos).sub(b.pos).lengthSq()) < rr * rr) {
-            onEnemyHit(e, b.dmg, b.pos);
+            onEnemyHit(e, b.dmg, b.pos, b);              // (b: duels tell a railgun slug from a missile)
             if (!b.remote && !b.ally && !b.passed) this.shotsHit++;   // (a piercing bullet counts once)
             // Piercing: through the first enemy, on to the next one (never the same enemy twice); solid ones (boss, bomber) stop it
             if (b.pierce > 0 && !e.solid) { b.pierce--; (b.passed || (b.passed = new Set())).add(e); continue; }
+            if (b.rail && CFG.rail.pierce && !e.solid) { (b.passed || (b.passed = new Set())).add(e); continue; }   // a railgun slug goes on through
             dead = true; break;
           }
         }

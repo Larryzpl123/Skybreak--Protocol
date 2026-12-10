@@ -193,13 +193,41 @@ const LANCER = {
   ]),
 };
 
+/* ---------- One weapon only: a pure railgun plane and a pure blade plane (2026-12-10) ---------- */
+const LONGBOW = {
+  name: 'Longbow',
+  parts: sym([
+    // the Stock Fighter's frame with twin wing-root railguns and nothing else: every shot a heavy, fast slug
+    P('core', 0, 0, 0),
+    P('structure', 0, 0, -1), P('structure', 0, 0, -2),
+    P('structure', 0, 0, 1),  P('structure', 0, 0, 2),
+    P('railgun', 1, 0, -1),
+    P('jet', 0, 0, 3),
+    P('wing', 1, 0, 0), P('wing', 2, 0, 0), P('wing', 3, 0, 0),
+    P('wing', 1, 0, 2),
+  ]),
+};
+const SWORDFISH = {
+  name: 'Swordfish',
+  parts: sym([
+    // no gun at all: twin jets for speed and five forward blades (a nose lance and four along the wing roots)
+    P('core', 0, 0, 0),
+    P('structure', 0, 0, -1), P('blade', 0, 0, -2),
+    P('structure', 0, 0, 1), P('structure', 0, 0, 2),
+    P('jet', 1, 0, 1),
+    P('wing', 1, 0, 0), P('wing', 2, 0, 0), P('wing', 3, 0, 0),
+    P('wing', 1, 0, 2),
+    P('blade', 1, 0, -1), P('blade', 2, 0, -1),
+  ]),
+};
+
 // The 10 original samples. The AI test's Duels grade is "how often does it beat these", the AI Ladder flies them and
 // the per-plane boards know them, so this list never changes (new samples go after it).
 export const BENCHMARK = [
   DEFAULT_BLUEPRINT, INTERCEPTOR, GUNSHIP, TRAINER, BIPLANE,
   MISSILE_BOAT, FORTRESS, STRIKE, SCOUT, DELTA,
 ];
-export const PRESETS = [...BENCHMARK, RAILHAWK, RAZORBACK, AEROBAT, LANCER];
+export const PRESETS = [...BENCHMARK, RAILHAWK, RAZORBACK, AEROBAT, LANCER, LONGBOW, SWORDFISH];
 
 // Pick a random sample plane (for the Random Sample Plane button and the N key). `exclude` avoids drawing the same plane twice in a row.
 export function randomPreset(exclude = null) {

@@ -39,7 +39,13 @@ export function makeDuel(scene, specA, specB, { side = 0, rand = Math.random, me
   const wa = new Weapons(scene), wb = new Weapons(scene);
   const pa = new Autopilot(a, rand), pb = new Autopilot(b, rand);
   const ta = targetOf(a), tb = targetOf(b);
-  const hitBy = victim => (e, d) => { if (victim.alive) victim.hurt(d >= 60 ? V().missileDamage : d * V().gunMul, d >= 60 ? 'MISSILE' : 'ENEMY FIRE'); };
+  // (src: what hit. A railgun slug hits as hard as a missile but is a gun: it does gun damage, like in versus)
+  const hitBy = victim => (e, d, at, src) => {
+    if (!victim.alive) return;
+    const missile = d >= 60 && !(src && src.rail);
+    victim.hurt(missile ? V().missileDamage : d * (src && src.rail ? V().railMul : V().gunMul), missile ? 'MISSILE' : 'ENEMY FIRE');
+  };
+  const cutBy = victim => (e, d) => { if (victim.alive) victim.hurt(d * V().bladeMul, 'BLADE'); };
   const duel = { winner: null, t: 0, a, b, over: false };
   const DT = 1 / 60;
   const fly = (p, pilot, w, foe) => {
@@ -59,6 +65,8 @@ export function makeDuel(scene, specA, specB, { side = 0, rand = Math.random, me
       fly(b, pb, wb, ta);
       wa.update(DT, { enemies: tb.alive ? [tb] : [], plane: a, onEnemyHit: hitBy(b), onPlayerHit: () => {} });
       wb.update(DT, { enemies: ta.alive ? [ta] : [], plane: b, onEnemyHit: hitBy(a), onPlayerHit: () => {} });
+      wa.bladeStrike(a, tb.alive ? [tb] : [], cutBy(b), DT);    // blades cut like in versus
+      wb.bladeStrike(b, ta.alive ? [ta] : [], cutBy(a), DT);
       // a mid-air collision hurts both
       if (a.alive && b.alive && a.pos.distanceTo(b.pos) < a.P.radius + b.P.radius && !(a.ramCd > 0)) {
         a.hurt(V().ramDamage, 'COLLISION'); b.hurt(V().ramDamage, 'COLLISION'); a.ramCd = b.ramCd = CFG.plane.ramCooldown;
