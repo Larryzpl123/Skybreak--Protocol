@@ -188,9 +188,7 @@ export class Hangar {
     const key = new THREE.DirectionalLight(0xffffff, 1.0);
     key.position.set(80, 140, 60);
     this.scene.add(key);
-    const grid = new THREE.GridHelper(CELL * 26, 26, 0x3a4a60, 0x1f2a38);
-    grid.position.y = -CELL * 3.5;
-    this.scene.add(grid);
+    this.setGrid(false);
 
     // placement preview (main cell + mirrored cell)
     const boxG = new THREE.BoxGeometry(CELL, CELL, CELL);
@@ -585,6 +583,43 @@ export class Hangar {
       btn.disabled = false;
       btn.textContent = 'Fight';
     }
+  }
+
+  // the floor grid, in the dark or the light theme's colors (GridHelper bakes its colors in, so it is rebuilt)
+  setGrid(light) {
+    if (this.grid) { this.scene.remove(this.grid); this.grid.geometry?.dispose?.(); this.grid.material?.dispose?.(); }
+    this.grid = new THREE.GridHelper(CELL * 26, 26, light ? 0x8597ab : 0x3a4a60, light ? 0xb8c4d0 : 0x1f2a38);
+    this.grid.position.y = -CELL * 3.5;
+    this.scene.add(this.grid);
+  }
+  // Light / dark theme for the hangar. Save.data.theme: null = follow the system (prefers-color-scheme, and it follows
+  // changes live), 'light' / 'dark' = what the player picked with the sun / moon button, kept from then on.
+  // The CSS is #hangar.light in index.html; the 3D view behind the panels follows. The button shows the current
+  // theme: a sun in light, a moon in dark.
+  systemLight() {
+    const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
+    if (mq && !this.themeMq) {
+      this.themeMq = mq;
+      const follow = () => { if (!Save.data.theme) this.applyTheme(); };
+      if (mq.addEventListener) mq.addEventListener('change', follow); else if (mq.addListener) mq.addListener(follow);
+    }
+    return !!(mq && mq.matches);
+  }
+  isLight() { return Save.data.theme ? Save.data.theme === 'light' : this.systemLight(); }
+  applyTheme() {
+    const light = this.isLight();
+    this.$('hangar').classList.toggle('light', light);
+    this.scene.background = new THREE.Color(light ? 0xdde5ec : 0x121a24);
+    this.setGrid(light);
+    this.hoverBox.material.color = new THREE.Color(light ? 0x1d2b38 : 0xffffff);
+    const b = this.$('hgTheme');
+    b.textContent = light ? '\u2600\ufe0f' : '\ud83c\udf19';
+    b.title = (light ? 'Light theme. Click for dark' : 'Dark theme. Click for light') + (Save.data.theme ? '' : ' (now following your system)');
+  }
+  toggleTheme() {
+    Save.data.theme = this.isLight() ? 'dark' : 'light';   // from now on the pick sticks, whatever the system does
+    Save.write();
+    this.applyTheme();
   }
 
   /* ---------- sharing planes ---------- */
@@ -996,6 +1031,8 @@ export class Hangar {
     };
     gfx();
     this.$('hgGfx').onclick = () => { Quality.cycle(); gfx(); };
+    this.$('hgTheme').onclick = () => this.toggleTheme();
+    this.applyTheme();
     Quality.onChange(gfx);
     this.$('hgBackupCopy').onclick = () => this.copyBackup();
     this.$('hgBackupRestore').onclick = () => this.restoreBackup(this.$('hgBackupIn').value);

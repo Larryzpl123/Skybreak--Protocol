@@ -464,6 +464,48 @@
   #hgToast{position:absolute;left:50%;top:70px;transform:translateX(-50%);font-size:13px;font-weight:600;
     padding:7px 14px;border-radius:8px;background:rgba(255,106,90,.9);color:#fff;opacity:0;transition:opacity .25s}
 
+  /* ---------- Hangar light theme (#hangar.light, the sun / moon button; hangar.js applyTheme) ----------
+     Only the hangar: the flight HUD stays dark-on-sky. Colors the dark theme hard-codes are redone here. */
+  #hangar.light{--ink:#18232e;--dim:#5a6b7b;--accent:#08916a;--warn:#cf3a2a;--gold:#9a7000;color:var(--ink)}
+  #hgTheme{font-size:14px;line-height:1;padding:5px 9px}
+  #hangar.light .hgPanel{background:rgba(250,252,254,.9);border-color:rgba(30,60,90,.16);box-shadow:0 4px 16px rgba(20,40,60,.08)}
+  #hangar.light .hgBtn,#hangar.light .hgSel{background:rgba(20,45,70,.05);border-color:rgba(30,60,90,.2)}
+  #hangar.light .hgBtn:hover{background:rgba(20,45,70,.11)}
+  #hangar.light .hgBtn.on{border-color:var(--accent);color:var(--accent);background:rgba(8,145,106,.08)}
+  #hangar.light .hgSel option{background:#fff;color:var(--ink)}
+  #hangar.light .hgSep{background:rgba(30,60,90,.2)}
+  #hangar.light .hgPart:hover{background:rgba(20,45,70,.05)}
+  #hangar.light .hgPart.sel{background:rgba(8,145,106,.1)}
+  #hangar.light .hgKey{background:rgba(20,45,70,.08)}
+  #hangar.light .hgSwatch{box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+  #hangar.light #hgPartInfo{border-top-color:rgba(30,60,90,.14)}
+  #hangar.light #hgStats::-webkit-scrollbar-thumb{background:rgba(30,60,90,.3)}
+  #hangar.light #hgBoardCard{background:rgb(250,252,254)}
+  #hangar.light #hgStats.more #hgBoardCard{box-shadow:0 -12px 14px -8px rgba(20,40,60,.18),inset 0 1px 0 rgba(30,60,90,.18)}
+  #hangar.light #hgStats .up{color:#11804a} #hangar.light #hgStats .down{color:#b85a0a}
+  #hangar.light .aiGrades>div{background:rgba(20,45,70,.05)}
+  #hangar.light .grade.g-low{color:#c0492c}
+  #hangar.light #hgLoadBar,#hangar.light #hgDuelBar,#hangar.light .rsBar{background:rgba(20,45,70,.1)}
+  #hangar.light #hgIssues .warn{color:#9a7000}
+  #hangar.light #hgSortie{background:#3fdcae;color:#05261c;box-shadow:0 2px 12px rgba(8,145,106,.3)}
+  #hangar.light #hgSortie:disabled{background:#d3dae1;color:#8593a1;box-shadow:none}
+  #hangar.light #hgTest{background:rgba(250,252,254,.9);border-color:rgba(30,60,90,.25)}
+  #hangar.light #hgTest:hover{background:#fff}
+  #hangar.light #hgLadder,#hangar.light #hgRandom{background:rgba(255,205,40,.22);color:#6e5000;border-color:rgba(190,140,0,.55)}
+  #hangar.light #hgLadder:hover,#hangar.light #hgRandom:hover{background:rgba(255,205,40,.34)}
+  #hangar.light #hgCoop{background:rgba(60,170,230,.14);color:#0a6290;border-color:rgba(30,140,200,.5)}
+  #hangar.light #hgRunsBox,#hangar.light .hgModal,#hangar.light #hgTip{background:rgba(252,253,254,.98);border-color:rgba(8,145,106,.45);
+    box-shadow:0 12px 40px rgba(20,40,60,.22)}
+  #hangar.light input,#hangar.light textarea,#hangar.light #hgShareText,#hangar.light #hgRunsText{background:#fff;color:var(--ink);border-color:rgba(30,60,90,.25)}
+  #hangar.light .rsTable th{background:#f2f5f8;border-bottom-color:rgba(30,60,90,.16)}
+  #hangar.light .rsTable td{border-bottom-color:rgba(20,45,70,.07)}
+  #hangar.light .rsTable tr:hover td{background:rgba(20,45,70,.04)}
+  #hangar.light .rsTable tr.rsMe td,#hangar.light .coopP.me{background:rgba(255,200,30,.2);color:var(--ink)}
+  #hangar.light .rsCards div{background:rgba(20,45,70,.04);border-color:rgba(30,60,90,.14)}
+  #hangar.light .rsChip,#hangar.light .coopP{background:rgba(20,45,70,.05)}
+  #hangar.light .rsP,#hangar.light .coopP span{border-color:rgba(20,45,70,.2)}
+  #hangar.light #hgPilotLock.armed,#hangar.light #hgBoardLock.armed{color:var(--warn)}
+
   /* low altitude warning */
   #pullup{position:absolute;left:50%;top:64%;transform:translateX(-50%);display:none;
     font-size:22px;font-weight:800;letter-spacing:.12em;color:var(--warn);
@@ -648,6 +690,7 @@
     <button id="hgTraining" class="hgBtn" title="Replay the flight training">Training</button>
     <button id="hgSound" class="hgBtn" title="Sound on or off">Sound: ON</button>
     <button id="hgGfx" class="hgBtn" title="Graphics. Auto: high, unless this device measured too slow (then low). Click to switch">Graphics: Auto</button>
+    <button id="hgTheme" class="hgBtn" title="Dark theme. Click for light">&#127769;</button>
     <button id="hgRemove" class="hgBtn touchOnly" title="Tap parts to remove them">Remove: OFF</button>
     <button id="hgFlip" class="hgBtn touchOnly" style="display:none" title="The game is upside down: turn it round">Flip</button>
     <button id="hgInstall" class="hgBtn touchOnly" style="display:none" title="Play full screen from your Home Screen">Full screen</button>
@@ -874,7 +917,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-12-02c';
+  window.__EXPECT_BUILD = '2026-12-09a';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.
