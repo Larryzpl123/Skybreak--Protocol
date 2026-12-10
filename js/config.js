@@ -5,7 +5,7 @@ export const CFG = {
 
   // Build id: the self-check in index.html compares against this. A mismatch means the browser is running stale cached JS.
   // Whenever the code changes, bump this AND __EXPECT_BUILD in index.html.
-  build: '2026-12-09a',
+  build: '2026-12-10a',
 
 
   // ---------- Online leaderboard ----------
@@ -176,6 +176,9 @@ export const CFG = {
     // Ace: turns hard, leads its shots well, and rolls out of the way when you hold it in your sights.
     ace: {
       hp: 60, speed: 205, turnRate: 1.9, radius: 14,
+      // Feedback (2026-12, "the fast white plane"): it starts slower and grows to full speed. slowSpeed on its first wave
+      // (from), full `speed` from fullSpeedWave on, a straight line in between (waves.js aceSpeed). The AI Ladder is untouched.
+      slowSpeed: 175, fullSpeedWave: 15,
       // Playtest (wave 12): "harder than the boss". It dodged every 2.6 s, while turning back onto it takes 2 to 3 s,
       // so it was never catchable. Now: a dodge buys you a real window, the dodge is a sidestep rather than an escape,
       // and it only dodges when you are close enough to actually hit it.

@@ -109,6 +109,13 @@ export function composeWave(w, total) {
   return list;
 }
 
+// the Ace's speed on wave w: CFG.enemy.ace.slowSpeed on its first wave, full speed from fullSpeedWave on
+export function aceSpeed(w) {
+  const A = CFG.enemy.ace;
+  const t = Math.min(1, Math.max(0, (w - A.from) / (A.fullSpeedWave - A.from)));
+  return A.slowSpeed + (A.speed - A.slowSpeed) * t;
+}
+
 export class Waves {
   constructor(scene) {
     this.scene = scene;
@@ -220,7 +227,9 @@ export class Waves {
     p.x = Math.max(-half, Math.min(half, p.x));
     p.z = Math.max(-half, Math.min(half, p.z));
     p.y = Math.max(heightAt(p.x, p.z) + 180, plane.pos.y + (rand() - 0.3) * 200);
-    this.enemies.push(new Enemy(this.scene, type, p, hpScale));
+    const e = new Enemy(this.scene, type, p, hpScale);
+    if (type === 'ace') e.speed = aceSpeed(this.wave);
+    this.enemies.push(e);
   }
 
   // returns 'wave-start' / null, for the HUD message

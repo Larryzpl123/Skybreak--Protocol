@@ -917,7 +917,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-12-09a';
+  window.__EXPECT_BUILD = '2026-12-10a';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.
@@ -971,7 +971,7 @@
   (function () {
     var MODULES = ['main', 'config', 'terrain', 'plane', 'weapons', 'enemies', 'waves', 'hud', 'hangar',
                    'parts', 'spec', 'partMesh', 'struts', 'pick', 'blueprint', 'save', 'powerups', 'tutorial', 'leaderboard', 'weather', 'maps', 'touch',
-                   'net', 'coop', 'lobby', 'view', 'versus', 'share', 'ladder', 'autopilot', 'planetest', 'duel', 'rand', 'quality', 'sound', 'effects', 'sky', 'aiprompt'];
+                   'net', 'coop', 'lobby', 'view', 'versus', 'share', 'ladder', 'autopilot', 'planetest', 'duel', 'rand', 'quality', 'sound', 'effects', 'sky', 'aiprompt', 'presettests'];
     var imports = { three: 'https://unpkg.com/three@0.169.0/build/three.module.js' };
     MODULES.forEach(function (m) {
       imports['./js/' + m + '.js'] = './js/' + m + '.js?v=' + window.__EXPECT_BUILD;

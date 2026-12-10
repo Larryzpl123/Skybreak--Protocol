@@ -20,6 +20,7 @@ import { Leaderboard } from './leaderboard.js';
 import { BIOMES, BIOME_KEYS } from './terrain.js';
 import { mapForDay, randomMap, mapLabel, dayString } from './maps.js';
 import { testPlane, duelSeries, sliced, mulberry32, planeKey, TEST_VERSION } from './planetest.js';
+import { PRESET_TESTS } from './presettests.js';
 
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
@@ -487,7 +488,10 @@ export class Hangar {
   // the grades of the plane in the hangar, if it was tested (by layout: the same parts = the same grades)
   refreshAiTest() {
     const key = planeKey(this.bp.parts);
-    const r = Save.data.planeTests[key];
+    const own = Save.data.planeTests[key];
+    // a sample plane comes with its grades (presettests.js), as long as they were made with this version of the test
+    const shipped = PRESET_TESTS.v === TEST_VERSION && PRESET_TESTS.tests[key] ? { v: PRESET_TESTS.v, ...PRESET_TESTS.tests[key] } : null;
+    const r = own && own.v === TEST_VERSION ? own : shipped;
     const cur = r && r.v === TEST_VERSION ? r : null;
     const cls = g => (g === 'S' || g === 'SS' || g === 'SSS' ? 'grade g-top' : g === 'A' || g === 'B' ? 'grade g-good' : g === '-' ? 'grade' : 'grade g-low');
     for (const [id, g] of [['hgGradeW', cur ? cur.waveGrade : '-'], ['hgGradeD', cur ? cur.duelGrade : '-']]) { this.$(id).textContent = g; this.$(id).className = cls(g); }

@@ -25,7 +25,7 @@ import { setRand } from './rand.js';
 
 export const GRADES = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 // bump when the test changes (pilot, rules, grades), so old saved grades are not shown as current
-export const TEST_VERSION = 5;            // 5: missiles rebalanced (reload, bosses, versus damage)
+export const TEST_VERSION = 6;            // 5: missiles rebalanced (reload, bosses, versus damage); 6: the Ace starts slower (2026-12-10)
                                           // 4: own random source (three.js was eating into the seeded one); past
                                           //    wave 32 each wave adds a minute to the 15
                                           // 3: parts in a fixed order (the grade depended on their order); the forest
