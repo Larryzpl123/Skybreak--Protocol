@@ -113,6 +113,45 @@ export function buildPart(type) {
       g.add(tip);
       break;
     }
+    case 'railgun': {
+      // a long twin-rail barrel on a squat block, with a glowing coil
+      g.add(new THREE.Mesh(geo('railBase', () => new THREE.BoxGeometry(S * 0.62, S * 0.5, S * 0.8)), mat(0x3a4250)));
+      const rail = geo('railBar', () => new THREE.BoxGeometry(S * 0.1, S * 0.14, S * 1.7));
+      for (const x of [-0.16, 0.16]) {
+        const r = new THREE.Mesh(rail, mat(d.color));
+        r.position.set(S * x, 0, -S * 0.95);
+        g.add(r);
+      }
+      const coil = new THREE.Mesh(geo('railCoil', () => zCyl(S * 0.3, S * 0.3, S * 0.18, 10)), mat(d.color, true));
+      coil.position.z = -S * 0.3;
+      g.add(coil);
+      break;
+    }
+    case 'aileron': {
+      // a wing-thin plate with a hinged flap behind it, tilted a little so it reads as a control surface
+      // (inside the cell: front edge at -0.45, back edge at +0.45 of a cell, like a wing; struts.js HALF.aileron)
+      const plate = new THREE.Mesh(geo('aileronPlate', () => new THREE.BoxGeometry(CELL, S * 0.16, CELL * 0.6)), mat(0x3d7bd9));
+      plate.position.z = -CELL * 0.15;
+      g.add(plate);
+      const flap = new THREE.Mesh(geo('aileronFlap', () => new THREE.BoxGeometry(CELL * 0.96, S * 0.12, CELL * 0.3)), mat(d.color));
+      flap.position.set(0, -S * 0.03, CELL * 0.29);
+      flap.rotation.x = 0.15;
+      g.add(flap);
+      break;
+    }
+    case 'blade': {
+      // a mount and a flat, pointed blade sticking out (toward the outside: struts and mirroring keep it facing out)
+      g.add(new THREE.Mesh(geo('bladeMount', () => new THREE.BoxGeometry(S * 0.5, S * 0.5, S * 0.5)), mat(0x4a4f5c)));
+      const blade = new THREE.Mesh(geo('bladeEdge', () => new THREE.BoxGeometry(S * 0.75, S * 0.06, S * 0.62)), mat(d.color));
+      blade.position.set(S * 0.6, 0, 0);
+      g.add(blade);
+      const tip = new THREE.Mesh(geo('bladeTip', () => new THREE.ConeGeometry(S * 0.44, S * 0.7, 4)), mat(d.color));
+      tip.position.set(S * 1.3, 0, 0);
+      tip.rotation.z = -Math.PI / 2;     // point it to +x
+      tip.scale.set(0.14, 1, 1);         // and flat, like the blade (local x is the world's up after that turn)
+      g.add(tip);
+      break;
+    }
   }
   return { group: g, spinner };
 }
@@ -127,6 +166,7 @@ export function buildBlueprintMesh(parts) {
   for (const p of parts) {
     const { group, spinner } = buildPart(p.type);
     group.position.set(p.x * CELL, p.y * CELL, p.z * CELL);
+    if (p.type === 'blade') group.rotation.y = p.x > 0 ? 0 : p.x < 0 ? Math.PI : Math.PI / 2;   // the edge faces outward (forward on the centerline)
     group.userData.cell = { x: p.x, y: p.y, z: p.z };
     root.add(group);
     byCell.set(cellKey(p.x, p.y, p.z), group);

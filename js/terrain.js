@@ -49,12 +49,24 @@ export const BIOMES = {
   // height (heightAt), so flying into one is a crash, bullets stop on them and everything else steers over them.
   city:    { name: 'City',       sky: 0xa9c0d6, colors: [0x55595f, 0x6a6e74, 0x80858b], top: 40,
              trees: { count: 260, trunk: 0x4a3524, leaf: 0x2f6b3a } },
+  // Volcano (2026-12-10): dark rock, two volcanoes with craters, and lava in every low spot. Lava is like the islands'
+  // sea: its surface (height 0) is solid, so flying into it is a crash. It glows (unlit), so it shows at night too.
+  volcano: { name: 'Volcano',    sky: 0xb48c7c, colors: [0x2a2422, 0x4a3c34, 0x8c7c70], top: 640, lava: 0xe2501c,
+             trees: { count: 220, trunk: 0x2a221e, leaf: 0x3a302a } },
+  // Fjord (2026-12-10): steep mountains cut by narrow valleys of water; fly low along them. The water is solid, like the sea.
+  fjord:   { name: 'Fjord',      sky: 0xa9c4d8, colors: [0x355a3c, 0x6d7072, 0xf2f5f8], top: 820, water: 0x1f4f70,
+             trees: { count: 520, trunk: 0x3b2f25, leaf: 0x1d4a30 } },
 };
 // the map types before the city existed (the daily maps of earlier days are worked out with these)
 export const OLD_BIOME_KEYS = ['forest', 'desert', 'snow', 'islands', 'canyon'];
+// the map types from the city until the volcano and the fjord (daily maps of those days; the AI Ladder keeps using these)
+export const CITY_BIOME_KEYS = ['forest', 'desert', 'snow', 'islands', 'canyon', 'city'];
+// maps with a solid liquid surface at height 0 (sea, lava): heightAt never goes below it
+const liquid = b => !!(BIOMES[b] && (BIOMES[b].water || BIOMES[b].lava));
 export const BIOME_KEYS = Object.keys(BIOMES);
 
 let MAP = { biome: 'forest', seed: 0 };
+let CONES = [];                           // the volcano map's volcanoes { x, z, r, h }, placed from the seed (setMap)
 let OX = 0, OZ = 0;                       // noise offset from the seed (0 for seed 0)
 export function currentMap() { return MAP; }
 
@@ -96,6 +108,26 @@ export function groundAt(x, z) {
     case 'islands':
       h = Math.pow(fbm(X * s * 1.2, Z * s * 1.2), 1.4) * 560 - 200;
       break;
+    case 'volcano': {
+      // rolling dark rock whose low ground is under the lava, plus the volcanoes: steep cones with a crater on top
+      h = fbm(X * s * 0.9, Z * s * 0.9) * 300 - 125;
+      for (const c of CONES) {
+        const d = Math.hypot(x - c.x, z - c.z);
+        if (d >= c.r) continue;
+        const cone = c.h * Math.pow(1 - d / c.r, 1.6);
+        const crater = d < c.r * 0.12 ? (1 - d / (c.r * 0.12)) * c.h * 0.22 : 0;
+        h = Math.max(h, cone - crater);
+      }
+      break;
+    }
+    case 'fjord': {
+      // mountains, and where a second noise field crosses 0.5 a narrow valley drops below the water
+      const mount = Math.pow(fbm(X * s * 0.8, Z * s * 0.8), 1.15) * 900;
+      const ridge = Math.abs(fbm(X * s * 1.1 + 57.1, Z * s * 1.1 - 23.9) - 0.5);
+      const wall = smooth(Math.min(1, Math.max(0, (ridge - 0.04) / 0.08)));
+      h = -70 + wall * (mount + 70);
+      break;
+    }
     case 'city':                         // nearly flat streets
       h = 6 + fbm(X * s * 0.6, Z * s * 0.6) * 22;
       break;
@@ -117,6 +149,7 @@ export function groundAt(x, z) {
   if (d < r) {
     const t = smooth(d / r);             // 0 (center) -> 1 (edge)
     h *= t;
+    if (MAP.biome === 'volcano') h += (1 - t) * 45;   // the volcano's basin is rock, not a lava lake
   }
   return h;
 }
@@ -153,7 +186,7 @@ function buildingTopAt(x, z) {
 export function heightAt(x, z) {
   const h = groundAt(x, z);
   if (MAP.biome === 'city') return Math.max(h, buildingTopAt(x, z));
-  return MAP.biome === 'islands' ? Math.max(0, h) : h;
+  return liquid(MAP.biome) ? Math.max(0, h) : h;      // the sea / the lava / the fjord's water is solid
 }
 export const isBuilding = (x, z) => MAP.biome === 'city' && buildingTopAt(x, z) > groundAt(x, z);
 
@@ -161,6 +194,17 @@ export const isBuilding = (x, z) => MAP.biome === 'city' && buildingTopAt(x, z) 
 let terrainMesh = null, waterMesh = null;
 
 function vertexColor(c, h, B, cols) {
+  if (MAP.biome === 'volcano') {
+    if (h < 0) return c.copy(cols[0]);                                             // under the lava
+    if (h < 16) return c.setHex(0x5a2614).lerp(cols[0], h / 16);                    // scorched rock at the lava's edge
+    return c.copy(cols[0]).lerp(h > B.top * 0.5 ? cols[2] : cols[1], Math.min(1, h / (B.top * 0.5)));
+  }
+  if (MAP.biome === 'fjord') {
+    if (h < 0) return c.copy(cols[1]).multiplyScalar(0.6);                         // under the water
+    if (h < 10) return c.copy(cols[1]);                                            // rocky shore
+    if (h > B.top * 0.62) return c.copy(cols[2]);                                  // snow caps
+    return c.copy(cols[0]).lerp(cols[1], Math.min(1, (h - 10) / (B.top * 0.55)));
+  }
   if (MAP.biome === 'islands') {
     if (h < 0) return c.copy(cols[0]).lerp(cols[2], Math.min(1, -h / 200) * 0.6);   // sea floor
     if (h < 14) return c.copy(cols[0]);                                            // beach
@@ -205,7 +249,7 @@ function buildCity(scene) {
 // the shimmer. Only the picture: what you can crash into is still heightAt / groundAt (at most 4.5 m from this).
 const SEA = 0.5, STEEP = 4, NEAR = 1.5, FAR = 12;
 function shoreStep(h) {
-  if (MAP.biome !== 'islands') return h;
+  if (!liquid(MAP.biome)) return h;
   const d = h - SEA, a = Math.abs(d);
   if (a >= FAR) return h;
   const out = a <= NEAR ? a * STEEP : NEAR * STEEP + (a - NEAR) * (FAR - NEAR * STEEP) / (FAR - NEAR);
@@ -239,13 +283,15 @@ export function buildTerrain(scene) {
   scene.add(terrainMesh);
 
   if (MAP.biome === 'city') buildCity(scene);
-  if (B.water) {
+  if (B.water || B.lava) {
     // 32 x 32 cells, not one quad: depth across two huge triangles (15 km, mostly off screen) is imprecise, and the
     // shoreline shimmered when turning (reported on the islands map). Measured with 23 small turns: pixels that kept
     // switching between water and land went from 11000 to 2800 (with no water sheet at all: 1700).
     const wg = new THREE.PlaneGeometry(size * 1.5, size * 1.5, 32, 32);
     wg.rotateX(-Math.PI / 2);
-    waterMesh = new THREE.Mesh(wg, new THREE.MeshLambertMaterial({ color: B.water, transparent: true, opacity: 0.88 }));
+    // lava: unlit, so it glows the same by day and by night (and the fog still fades it into the distance)
+    waterMesh = new THREE.Mesh(wg, B.lava ? new THREE.MeshBasicMaterial({ color: B.lava })
+      : new THREE.MeshLambertMaterial({ color: B.water, transparent: true, opacity: 0.88 }));
     waterMesh.position.y = 0.5;
     scene.add(waterMesh);
   }
@@ -270,10 +316,22 @@ export function setMap(scene, map) {
   disposeMesh(scene, cityMesh); cityMesh = null;
   MAP = next;
   [OX, OZ] = seedOffset(next.seed);
+  CONES = next.biome === 'volcano' ? volcanoes(next.seed) : [];
   spawnAlt = null;
   buildTerrain(scene);
   buildTrees(scene);
   return true;
+}
+
+// the volcano map's two volcanoes: a big one and a smaller one, out of the spawn area, placed from the seed
+function volcanoes(seed) {
+  const r = rng(seed * 104729 + 17);
+  const a1 = r() * Math.PI * 2, a2 = a1 + Math.PI * (0.6 + r() * 0.8);
+  const d1 = 2600 + r() * 900, d2 = 2100 + r() * 700;
+  return [
+    { x: Math.cos(a1) * d1, z: Math.sin(a1) * d1, r: 1300, h: 700 + r() * 120 },
+    { x: Math.cos(a2) * d2, z: Math.sin(a2) * d2, r: 900, h: 430 + r() * 100 },
+  ];
 }
 
 /* ---------- Trees: instancing + spatial grid, so collision queries are O(1) too ----------
@@ -338,6 +396,12 @@ const TREE_KINDS = {
     { geo: () => new THREE.OctahedronGeometry(10, 1), color: 'leaf', at: [1.5, 18, 1], scale: [1.5, 0.65, 1.25] },
     { geo: () => new THREE.OctahedronGeometry(6, 1), color: 'leaf', at: [-6, 15, -3], scale: [1.3, 0.7, 1.1] },
   ] },
+  // volcano: a dead, charred tree, a bare trunk and two broken branches
+  deadtree: { r: 9, top: 34, parts: [
+    { geo: () => new THREE.CylinderGeometry(1.6, 3, 34, 5), color: 'trunk', at: [0, 17, 0], rot: tilt(0.06, 0, 0.08) },
+    { geo: () => new THREE.CylinderGeometry(0.8, 1.3, 14, 4), color: 'trunk', at: [4.5, 24, 0], rot: tilt(0, 0, -0.9) },
+    { geo: () => new THREE.CylinderGeometry(0.7, 1.1, 11, 4), color: 'trunk', at: [-3.5, 28, 1.5], rot: tilt(0.3, 0, 0.8) },
+  ] },
   // city: a utility pole along a street
   pole: { r: 3, top: 44, parts: [
     { geo: () => new THREE.CylinderGeometry(0.9, 1.2, 44, 6), color: 'trunk', at: [0, 22, 0] },
@@ -345,7 +409,7 @@ const TREE_KINDS = {
     { geo: () => new THREE.BoxGeometry(10, 0.9, 0.9), color: 'trunk', at: [0, 35.5, 0] },
   ] },
 };
-const KIND_OF = { forest: 'pine', snow: 'snowpine', desert: 'cactus', islands: 'palm', canyon: 'juniper', city: 'pole' };
+const KIND_OF = { forest: 'pine', snow: 'snowpine', desert: 'cactus', islands: 'palm', canyon: 'juniper', city: 'pole', volcano: 'deadtree', fjord: 'snowpine' };
 export const treeKindOf = biome => KIND_OF[biome] || 'pine';
 
 const _pq = new THREE.Quaternion(), _ps = new THREE.Vector3();
@@ -376,6 +440,8 @@ const TREE_OK = {
   islands: h => h > 14 && h < 220,                           // on land, above the beach
   canyon: h => h > 4 && h < 70,                              // only on the canyon floor
   city: h => h > 0,                                          // in the parks and the plaza (not on buildings: see buildTrees)
+  volcano: h => h > 20 && h < 240,                           // on the rock, away from the lava and off the volcanoes' tops
+  fjord: h => h > 12 && h < 420,                             // on the slopes above the water, below the snow
 };
 
 // small seeded random generator, so everyone gets the same trees on the same map

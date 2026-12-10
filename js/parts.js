@@ -57,9 +57,25 @@ export const PARTS = {
     desc: 'Lots of hull, lots of weight. Heavy planes turn wide and climb slowly.',
     load: 6, mass: 14, hp: 40, drag: 0.8, color: 0x5b6472,
   },
+  // (2026-12-10, peer feedback: more parts, especially weapons)
+  railgun: {
+    name: 'Railgun', key: '8',
+    desc: 'A slug that flies very fast and hits very hard, but reloads slowly. Fires with the cannon button. No tracking: lead your shot.',
+    load: 18, mass: 10, hp: 6, drag: 0.5, rail: 1, color: 0x2fd3e6,
+  },
+  aileron: {
+    name: 'Aileron', key: '9',
+    desc: 'A control flap: faster roll. Works best far out on the wings. Light and cheap, but adds no lift.',
+    load: 3, mass: 1, hp: 3, drag: 0.25, aileron: 1, color: 0x9ad06a,
+  },
+  blade: {
+    name: 'Blade', key: '0',
+    desc: 'A sharp edge. Clip an enemy with it and it takes heavy damage, while you take none. Best on the wing tips or the nose.',
+    load: 6, mass: 5, hp: 10, drag: 0.4, blade: 1, color: 0xd9dee6,
+  },
 };
 
-export const PLACEABLE = ['structure', 'wing', 'prop', 'jet', 'cannon', 'pylon', 'armor'];
+export const PLACEABLE = ['structure', 'wing', 'prop', 'jet', 'cannon', 'pylon', 'armor', 'railgun', 'aileron', 'blade'];
 
 // takeoff limits and stability band
 export const LIMITS = {
@@ -111,7 +127,8 @@ export function computeStats(parts) {
   let ax = 0, az = 0;                  // area moments (for the center of lift)
   let rollInertia = 20;                // base term, avoids dividing by zero
   let r2 = 0;
-  const cannons = [], engines = [];
+  const cannons = [], engines = [], rails = [], blades = [];
+  let aileronBoost = 0;                // Ailerons: extra roll authority, more the further out they sit
   let pylons = 0, cores = 0, wings = 0;
   // the outermost parts (wing tips, nose, tail, belly): where the plane touches the ground first
   const tip = { right: null, left: null, nose: null, tail: null, low: null };
@@ -126,6 +143,9 @@ export function computeStats(parts) {
     if (d.area) { wingArea += d.area; ax += d.area * p.x; az += d.area * p.z; wings++; }
     if (d.thrust) { thrust += d.thrust; engines.push({ type: d.engine, thrust: d.thrust }); }
     if (d.gun) cannons.push({ x: p.x, y: p.y, z: p.z });
+    if (d.rail) rails.push({ x: p.x, y: p.y, z: p.z });
+    if (d.blade) blades.push({ x: p.x, y: p.y, z: p.z });
+    if (d.aileron) aileronBoost += 0.06 + 0.015 * Math.abs(p.x);
     if (d.missiles) pylons++;
     if (d.budget) { budget += d.budget; cores++; }
     if (!tip.right || p.x > tip.right.x) tip.right = p;
@@ -154,6 +174,7 @@ export function computeStats(parts) {
     cg, col, margin,
     cgX: cg.x,
     cannons, engines, pylons, cores, wings,
+    rails, blades, aileronBoost: Math.min(0.5, aileronBoost),
     // plane-local points (in cells) at the outer edge of those parts
     tips: tip.right ? [
       { x: tip.right.x + 0.5, y: tip.right.y, z: tip.right.z }, { x: tip.left.x - 0.5, y: tip.left.y, z: tip.left.z },
@@ -189,8 +210,8 @@ export function validate(parts, stats = computeStats(parts), { creative = false 
     errors.push(`Too heavy for its engines: thrust/weight ${stats.twr.toFixed(2)} (needs ${LIMITS.minTWR}+).`);
   if (stats.wings >= LIMITS.minWings && stats.wingLoading > LIMITS.maxWingLoading)
     errors.push(`Wings too small for this weight: wing loading ${stats.wingLoading.toFixed(1)} (max ${LIMITS.maxWingLoading}).`);
-  if (!stats.cannons.length && !stats.pylons)
-    errors.push('No weapons. Add a Cannon or a Missile Pylon.');
+  if (!stats.cannons.length && !stats.pylons && !(stats.rails || []).length)
+    errors.push('No weapons. Add a Cannon, a Railgun or a Missile Pylon.');
 
   if (stats.col) {
     if (stats.margin < LIMITS.stableBand[0])

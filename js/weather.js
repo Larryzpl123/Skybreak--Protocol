@@ -1,8 +1,10 @@
-// js/weather.js: weather. Rain, thunderstorms, snow, blizzards, sandstorms and fog.
+// js/weather.js: weather. Rain, thunderstorms, snow, blizzards, sandstorms, fog, gusts, dusk and night.
 // Light gameplay effects only, and always the same for you and the enemies:
 //   visibility  fog closes in; enemies only open fire within gunRange x vis, and your missile lock range shrinks the same way
 //   wind        pushes your plane sideways a little (gusting), easy to correct
 //   lightning   thunderstorms only: a glowing column marks where a bolt will land 1.3 s later; fly out of it
+//   gusts       'gusts' only: every few seconds a strong side gust shoves the plane (and shakes the camera a little)
+//   dusk, night the light: a low orange sun / a moon and stars, a darker world (night also shortens the view)
 
 import * as THREE from 'three';
 import { heightAt } from './terrain.js';
@@ -20,10 +22,26 @@ export const WEATHER = {
                   particles: { kind: 'snow', count: 2000, fall: 60, color: 0xffffff } },
   blizzard:     { name: 'Blizzard',     fog: [300, 1600], tint: 0xe8eef4, vis: 0.65, wind: 38, dark: 0.1,
                   particles: { kind: 'snow', count: 4000, fall: 110, color: 0xffffff } },
+  // (2026-12-10) sun: where the light comes from and its colour; hemi: the sky light's colour. main.js applyMap, sky.js
+  gusts:        { name: 'Gusts',        fog: [900, 4200], tint: null,     vis: 1.0,  wind: 14,
+                  gusts: { every: [4, 8], time: 1.4, strength: 70, turn: 0.9 } },
+  dusk:         { name: 'Dusk',         fog: [700, 3600], tint: 0xf09a62, vis: 0.9,  wind: 4,  dark: 0.25,
+                  sun: { pos: [1300, 230, 260], color: 0xffa25a }, hemi: 0xffc9a0 },
+  ash:          { name: 'Volcanic ash', fog: [380, 2100], tint: 0x8a6a5a, vis: 0.75, wind: 6, dark: 0.3,
+                  particles: { kind: 'sand', count: 2600, fall: 35, color: 0x6e6662 } },
+  night:        { name: 'Night',        fog: [420, 2500], tint: 0x0a1228, vis: 0.7,  wind: 0,  dark: 0.6, night: true,
+                  sun: { pos: [-500, 900, -650], color: 0xa9bfff }, hemi: 0x8ea6d8 },
 };
+const SUN_DEFAULT = { pos: [600, 1200, 400], color: 0xfff2d8 }, HEMI_DEFAULT = 0xcfe8ff;
+export const sunOf = key => (WEATHER[key] && WEATHER[key].sun) || SUN_DEFAULT;
+export const hemiOf = key => (WEATHER[key] && WEATHER[key].hemi) || HEMI_DEFAULT;
 
-// which weather each map type can have, with odds
-export const BIOME_WEATHER = {
+// which weather each map type can have, with odds.
+// Daily maps (the ranked ones) are picked from the date, so changing a table would change the weather of days that
+// were already played. So the tables in use before NEW_WEATHER_FROM stay as they were for those days, and the new
+// weather (gusts, dusk, night) joins the daily maps from that day on. Maps picked for fun (no day) use the newest.
+export const NEW_WEATHER_FROM = '2026-12-12';
+export const BIOME_WEATHER_OLD = {
   forest:  [['clear', 0.5], ['rain', 0.3], ['fog', 0.2]],
   desert:  [['clear', 0.4], ['sandstorm', 0.6]],
   snow:    [['snow', 0.4], ['blizzard', 0.6]],
@@ -31,8 +49,19 @@ export const BIOME_WEATHER = {
   canyon:  [['clear', 0.6], ['sandstorm', 0.4]],
   city:    [['clear', 0.5], ['rain', 0.25], ['fog', 0.25]],
 };
-export function pickWeather(biome, r) {
-  const table = BIOME_WEATHER[biome] || BIOME_WEATHER.forest;
+export const BIOME_WEATHER = {
+  forest:  [['clear', 0.4], ['rain', 0.25], ['fog', 0.15], ['dusk', 0.1], ['night', 0.1]],
+  desert:  [['clear', 0.3], ['sandstorm', 0.45], ['dusk', 0.15], ['gusts', 0.1]],
+  snow:    [['snow', 0.35], ['blizzard', 0.45], ['night', 0.2]],
+  islands: [['rain', 0.3], ['thunderstorm', 0.45], ['gusts', 0.15], ['dusk', 0.1]],
+  canyon:  [['clear', 0.4], ['sandstorm', 0.3], ['gusts', 0.2], ['dusk', 0.1]],
+  city:    [['clear', 0.35], ['rain', 0.2], ['fog', 0.15], ['night', 0.2], ['dusk', 0.1]],
+  volcano: [['ash', 0.45], ['clear', 0.2], ['dusk', 0.15], ['night', 0.2]],
+  fjord:   [['clear', 0.3], ['rain', 0.25], ['fog', 0.2], ['gusts', 0.15], ['night', 0.1]],
+};
+export function pickWeather(biome, r, day = null) {
+  const tables = day && day < NEW_WEATHER_FROM ? BIOME_WEATHER_OLD : BIOME_WEATHER;
+  const table = tables[biome] || tables.forest;
   for (const [w, p] of table) { if (r < p) return w; r -= p; }
   return table[table.length - 1][0];
 }
@@ -75,6 +104,7 @@ export const Weather = {
     this.t = 0;
     this.nextBolt = LIGHTNING.every[0] + 1;
     this.remoteBolts = false;
+    this.gustT = 0; this.gustNext = d.gusts ? d.gusts.every[0] : 0; this.gustDir = this.windDir.clone(); this.shake = 0;
     if (d.particles) this.makeParticles(d.particles);
   },
 
@@ -114,6 +144,25 @@ export const Weather = {
     // gusting wind: 60 to 100 percent of the nominal strength
     const gust = 0.8 + 0.15 * Math.sin(this.t * 0.7) + 0.05 * Math.sin(this.t * 2.3);
     this.wind.copy(this.windDir || new THREE.Vector3(1, 0, 0)).multiplyScalar(d.wind * gust);
+    // Gusts: now and then a strong gust from a slightly different direction rises and falls over about a second.
+    // Looks only (never part of the simulation's random source): each player feels their own gusts.
+    this.shake = 0;
+    if (d.gusts) {
+      const G = d.gusts;
+      this.gustNext -= dt;
+      if (this.gustT <= 0 && this.gustNext <= 0) {
+        this.gustT = G.time;
+        this.gustNext = G.time + G.every[0] + Math.random() * (G.every[1] - G.every[0]);
+        const a = (Math.random() * 2 - 1) * G.turn, c = Math.cos(a), s = Math.sin(a), w = this.windDir || new THREE.Vector3(1, 0, 0);
+        this.gustDir = new THREE.Vector3(w.x * c - w.z * s, 0, w.x * s + w.z * c);
+      }
+      if (this.gustT > 0) {
+        this.gustT -= dt;
+        const bump = Math.sin(Math.PI * Math.min(1, Math.max(0, 1 - this.gustT / G.time)));   // 0 -> 1 -> 0
+        this.wind.addScaledVector(this.gustDir, G.strength * bump);
+        this.shake = bump;
+      }
+    }
     // how far the sand / snow / rain has travelled: added up step by step. (It used to be wind x total time, so when
     // a gust eased off, everything already blown away swung back: sand sweeping back and forth, which made people dizzy.)
     if (d.particles) {

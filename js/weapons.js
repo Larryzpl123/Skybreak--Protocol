@@ -12,6 +12,15 @@ import { rand } from './rand.js';
 
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
+const _seg = new THREE.Vector3();
+const ZAXIS = new THREE.Vector3(0, 0, 1);
+// squared distance from point c to the segment a -> b (a railgun slug moves ~40 units a frame: a point test would skip planes)
+function segDist2(a, b, c) {
+  _seg.copy(b).sub(a);
+  const L = _seg.lengthSq();
+  const t = L > 0 ? Math.max(0, Math.min(1, _v2.copy(c).sub(a).dot(_seg) / L)) : 0;
+  return _v2.copy(a).addScaledVector(_seg, t).distanceToSquared(c);
+}
 
 /* ================= Lead calculation =================
    Solve |targetPos + targetVel*t - shooterPos| = bulletSpeed*t
@@ -93,6 +102,9 @@ export class Weapons {
     this.enemyMat = new THREE.MeshBasicMaterial({ color: 0xff6a5a });
     this.missileGeo = new THREE.ConeGeometry(2.6, 12, 6);
     this.missileMat = new THREE.MeshBasicMaterial({ color: 0xe8f4ff });
+    this.railGeo = new THREE.BoxGeometry(1.4, 1.4, 46);          // a long bright streak along its flight
+    this.railMat = new THREE.MeshBasicMaterial({ color: 0x7ff6ff });
+    this.bladeCd = new Map();  // enemy -> seconds until a blade can cut it again
   }
 
   clear() {
@@ -100,11 +112,13 @@ export class Weapons {
       for (const b of a) this.scene.remove(b.mesh);
     this.bullets.length = 0; this.missiles.length = 0; this.enemyShots.length = 0; this.pvpMissiles.length = 0;
     this.shotsFired = 0; this.shotsHit = 0; this.volleys = 0;
+    this.bladeCd.clear();
     this.missileMul = 1;                // a new run (or a test flight) starts at wave-1 missile damage
   }
 
   /* ---------- Player cannon ---------- */
   fireGun(plane, enemies) {
+    this.fireRail(plane);                          // railguns fire with the cannon button, on their own reload
     if (plane.gunCd > 0) return;
     plane.gunCd = CFG.gun.cooldown * (plane.rapidT > 0 ? CFG.power.rapidMul : 1);   // rapid fire power-up
 
@@ -145,14 +159,63 @@ export class Weapons {
     if (this.onFire) this.onFire(plane, mounts);         // the game: sound and muzzle flashes (none in the AI Test)
   }
 
-  // co-op host: a teammate's bullet, simulated here so hits are decided in one place (pierce: their Piercing power-up)
-  addRemoteBullet(p, d, dmg, pierce = 0) {
-    const mesh = new THREE.Mesh(this.bulletGeo, this.bulletMat);
-    const pos = new THREE.Vector3(p[0], p[1], p[2]);
+  /* ---------- Railgun (part, 2026-12-10): one fast, heavy slug per railgun, a long reload, no tracking ---------- */
+  fireRail(plane) {
+    const mounts = plane.P && plane.P.railMounts;
+    if (!mounts || !mounts.length || plane.railCd > 0) return;
+    const R = CFG.rail;
+    plane.railCd = R.cooldown * (plane.rapidT > 0 ? CFG.power.rapidMul : 1);
+    const fwd = plane.forward();
+    const dmg = R.damage * (plane.P.railDamageMul || 1);
+    for (const m of mounts) {
+      const pos = new THREE.Vector3(m.x, m.y, m.z).applyQuaternion(plane.quat).add(plane.pos);
+      const b = { mesh: this.railMesh(pos, fwd), pos, dir: fwd.clone(), life: R.life, dmg, rail: true, spd: R.speed };
+      if (plane.pierceT > 0) b.pierce = 1;
+      this.bullets.push(b);
+      this.shotsFired++;
+    }
+    if (this.onRail) this.onRail(plane, mounts); else if (this.onFire) this.onFire(plane, mounts);
+  }
+  railMesh(pos, dir) {
+    const mesh = new THREE.Mesh(this.railGeo, this.railMat);
     mesh.position.copy(pos);
+    if (mesh.quaternion && mesh.quaternion.setFromUnitVectors) mesh.quaternion.setFromUnitVectors(ZAXIS, dir);
     this.scene.add(mesh);
-    const b = { mesh, pos, dir: new THREE.Vector3(d[0], d[1], d[2]).normalize(), life: CFG.gun.life, dmg, remote: true };
+    return mesh;
+  }
+
+  /* ---------- Blades (part, 2026-12-10): an enemy that comes within reach of a blade's edge takes a heavy cut ---------- */
+  // Called every frame from the game (solo, co-op host and guest, the AI test). onCut(enemy, damage, where).
+  bladeStrike(plane, enemies, onCut, dt) {
+    for (const [e, t] of this.bladeCd) { if (t - dt <= 0 || e.alive === false) this.bladeCd.delete(e); else this.bladeCd.set(e, t - dt); }
+    const mounts = plane.P && plane.P.bladeMounts;
+    if (!plane.alive || !mounts || !mounts.length) return 0;
+    const B = CFG.blade;
+    const pts = mounts.map(m => new THREE.Vector3(m.x, m.y, m.z).applyQuaternion(plane.quat).add(plane.pos));
+    let cuts = 0;
+    for (const e of enemies) {
+      if (e.alive === false || this.bladeCd.has(e)) continue;   // (co-op guests' copies of the enemies have no alive flag)
+      const rr = (e.radius + B.reach) ** 2;
+      const hit = pts.find(p => p.distanceToSquared(e.pos) < rr);
+      if (!hit) continue;
+      this.bladeCd.set(e, B.cooldown);
+      onCut(e, B.damage * (plane.P.bladeDamageMul || 1), hit);
+      cuts++;
+    }
+    return cuts;
+  }
+
+  // co-op host: a teammate's bullet, simulated here so hits are decided in one place (pierce: their Piercing power-up;
+  // spd: a railgun slug's speed)
+  addRemoteBullet(p, d, dmg, pierce = 0, spd = 0) {
+    const pos = new THREE.Vector3(p[0], p[1], p[2]);
+    const dir = new THREE.Vector3(d[0], d[1], d[2]).normalize();
+    let mesh;
+    if (spd) mesh = this.railMesh(pos, dir);
+    else { mesh = new THREE.Mesh(this.bulletGeo, this.bulletMat); mesh.position.copy(pos); this.scene.add(mesh); }
+    const b = { mesh, pos, dir, life: spd ? CFG.rail.life : CFG.gun.life, dmg, remote: true };
     if (pierce) b.pierce = pierce;
+    if (spd) { b.spd = spd; b.rail = true; }
     this.bullets.push(b);
   }
   // the Wingman power-up's bullet (wingman.js): hits like yours, but never counts in your accuracy
@@ -164,12 +227,13 @@ export class Weapons {
   }
 
   // versus: another player's bullet (owner = their peer id); it can only hurt the local plane
-  addPvpShot(p, d, dmg, owner) {
-    const mesh = new THREE.Mesh(this.bulletGeo, this.enemyMat);
+  addPvpShot(p, d, dmg, owner, speed = 0) {
     const pos = new THREE.Vector3(p[0], p[1], p[2]);
-    mesh.position.copy(pos);
-    this.scene.add(mesh);
-    this.enemyShots.push({ mesh, pos, dir: new THREE.Vector3(d[0], d[1], d[2]).normalize(), life: CFG.gun.life, dmg, speed: CFG.gun.speed, owner });
+    const dir = new THREE.Vector3(d[0], d[1], d[2]).normalize();
+    let mesh;
+    if (speed) mesh = this.railMesh(pos, dir);           // a railgun slug (versus.js sends its speed)
+    else { mesh = new THREE.Mesh(this.bulletGeo, this.enemyMat); mesh.position.copy(pos); this.scene.add(mesh); }
+    this.enemyShots.push({ mesh, pos, dir, life: speed ? CFG.rail.life : CFG.gun.life, dmg, speed: speed || CFG.gun.speed, owner, rail: !!speed });
   }
   // versus: another player's missile. mine = it is homing on the local plane (only then can it do damage)
   addPvpMissile({ pos, dir, target, dmg, owner, mine, vid = null }) {
@@ -243,7 +307,8 @@ export class Weapons {
         }
       }
 
-      b.pos.addScaledVector(b.dir, CFG.gun.speed * dt);
+      const from = b.rail ? b.pos.clone() : null;       // (railgun: test the whole stretch it flew this frame)
+      b.pos.addScaledVector(b.dir, (b.spd || CFG.gun.speed) * dt);
       b.mesh.position.copy(b.pos);
 
       let dead = b.life <= 0;
@@ -251,7 +316,7 @@ export class Weapons {
         for (const e of enemies) {
           if (!e.alive || (b.passed && b.passed.has(e))) continue;
           const rr = e.radius + CFG.gun.radius + CFG.gun.hitPad;
-          if (_v.copy(e.pos).sub(b.pos).lengthSq() < rr * rr) {
+          if ((from ? segDist2(from, b.pos, e.pos) : _v.copy(e.pos).sub(b.pos).lengthSq()) < rr * rr) {
             onEnemyHit(e, b.dmg, b.pos);
             if (!b.remote && !b.ally && !b.passed) this.shotsHit++;   // (a piercing bullet counts once)
             // Piercing: through the first enemy, on to the next one (never the same enemy twice); solid ones (boss, bomber) stop it
@@ -301,13 +366,14 @@ export class Weapons {
     for (let i = this.enemyShots.length - 1; i >= 0; i--) {
       const s = this.enemyShots[i];
       s.life -= dt;
+      const from = s.rail ? s.pos.clone() : null;       // (a versus railgun slug: test its whole stretch)
       s.pos.addScaledVector(s.dir, s.speed * dt);
       s.mesh.position.copy(s.pos);
 
       let dead = s.life <= 0;
       if (!dead && plane.alive) {
         const rr = (plane.P ? plane.P.radius : CFG.plane.radius) + 8;   // bigger planes are easier to hit
-        if (_v.copy(plane.pos).sub(s.pos).lengthSq() < rr * rr) {
+        if ((from ? segDist2(from, s.pos, plane.pos) : _v.copy(plane.pos).sub(s.pos).lengthSq()) < rr * rr) {
           onPlayerHit(s.dmg, undefined, s);        // s.owner says which player fired it (versus)
           dead = true;
         }

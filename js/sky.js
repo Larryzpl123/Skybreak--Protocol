@@ -39,14 +39,26 @@ export class Sky {
       }
     }
     this.drift = 0;
-    for (const o of [this.dome, this.sun, this.glow, this.clouds]) { o.visible = false; scene.add(o); }
+    // stars for the Night weather: points high on a sphere around the camera
+    const STARS = 700, sp = new Float32Array(STARS * 3);
+    for (let i = 0; i < STARS; i++) {
+      const u = R() * Math.PI * 2, v = 0.08 + R() * 0.92, r = 8600, c = Math.sqrt(1 - v * v);   // v = height (sine of the elevation)
+      sp[i * 3] = Math.cos(u) * c * r; sp[i * 3 + 1] = v * r; sp[i * 3 + 2] = Math.sin(u) * c * r;
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+    this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xe8eeff, size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85, depthWrite: false }));
+    this.stars.renderOrder = -1;
+    for (const o of [this.dome, this.sun, this.glow, this.clouds, this.stars]) { o.visible = false; scene.add(o); }
   }
 
   // the map's sky colour (also the fog colour) and its weather -> recolour the dome and the clouds
   setLook(skyHex, weather = 'clear') {
     const horizon = new THREE.Color(skyHex);
-    const dark = { rain: 0.25, thunderstorm: 0.5, fog: 0, sandstorm: 0.1 }[weather] || 0;
-    const zenith = new THREE.Color(skyHex).lerp(new THREE.Color(weather === 'clear' ? 0x2f6fc0 : 0x56657a), weather === 'clear' ? 0.55 : 0.35);
+    const dark = { rain: 0.25, thunderstorm: 0.5, fog: 0, sandstorm: 0.1, night: 0.6 }[weather] || 0;
+    // overhead: a clear blue on clear (and gusty) days, deep blue-violet at dusk, near black at night, grey otherwise
+    const top = { clear: [0x2f6fc0, 0.55], gusts: [0x2f6fc0, 0.55], dusk: [0x2c2f72, 0.75], night: [0x03060f, 0.8] }[weather] || [0x56657a, 0.35];
+    const zenith = new THREE.Color(skyHex).lerp(new THREE.Color(top[0]), top[1]);
     const pos = this.domeGeo.attributes.position, col = this.domeGeo.attributes.color;
     if (pos && col && col.array) {
       for (let i = 0; i < pos.count; i++) {
@@ -57,9 +69,17 @@ export class Sky {
       col.needsUpdate = true;
     }
     // clouds: white on a clear day, greyer in rain, dark in a storm; the sun only on clear days
-    if (this.cloudMat.color && this.cloudMat.color.setHex) this.cloudMat.color.setHex(dark > 0.4 ? 0x6c7480 : dark > 0 ? 0xb4bcc6 : 0xffffff);
-    if (this.cloudMat.emissive && this.cloudMat.emissive.setHex) this.cloudMat.emissive.setHex(dark > 0.4 ? 0x3a4048 : dark > 0 ? 0x6c747e : 0x8d97a3);
-    this.sunVisible = weather === 'clear';
+    const night = weather === 'night';                // night clouds: dark shapes against the stars
+    if (this.cloudMat.color && this.cloudMat.color.setHex) this.cloudMat.color.setHex(night ? 0x2c3445 : dark > 0.4 ? 0x6c7480 : dark > 0 ? 0xb4bcc6 : 0xffffff);
+    if (this.cloudMat.emissive && this.cloudMat.emissive.setHex) this.cloudMat.emissive.setHex(night ? 0x151a24 : dark > 0.4 ? 0x3a4048 : dark > 0 ? 0x6c747e : 0x8d97a3);
+    this.sunVisible = weather === 'clear' || weather === 'gusts' || weather === 'dusk' || weather === 'night';
+    // the sun: orange and big at dusk, a small pale moon at night
+    const look = { dusk: [0xffb066, 0xff8a3c, 0.35, 1.3], night: [0xe4ebff, 0xa9bfff, 0.08, 0.55] }[weather] || [0xfff4d6, 0xffe9b8, 0.22, 1];
+    if (this.sun.material.color && this.sun.material.color.setHex) this.sun.material.color.setHex(look[0]);
+    if (this.glow.material.color && this.glow.material.color.setHex) this.glow.material.color.setHex(look[1]);
+    this.glow.material.opacity = look[2];
+    if (this.sun.scale && this.sun.scale.setScalar) { this.sun.scale.setScalar(look[3]); this.glow.scale.setScalar(look[3]); }
+    this.starsVisible = weather === 'night';
     this.weather = weather;
     this.apply();
   }
@@ -68,12 +88,14 @@ export class Sky {
     this.dome.visible = this.on;
     this.clouds.visible = this.on && this.weather !== 'fog';
     this.sun.visible = this.glow.visible = this.on && !!this.sunVisible;
+    this.stars.visible = this.on && !!this.starsVisible;
   }
 
   // every frame: the dome and the sun stay around the camera; the clouds drift slowly
   update(dt, camera) {
     if (!this.on) return;
     this.dome.position.copy(camera.position);
+    if (this.stars.visible) this.stars.position.copy(camera.position);
     const dir = _p.copy(this.sunLight.position).normalize();
     this.sun.position.copy(camera.position).addScaledVector(dir, 8000);
     this.glow.position.copy(this.sun.position);

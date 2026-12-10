@@ -5,7 +5,7 @@ export const CFG = {
 
   // Build id: the self-check in index.html compares against this. A mismatch means the browser is running stale cached JS.
   // Whenever the code changes, bump this AND __EXPECT_BUILD in index.html.
-  build: '2026-12-10c',
+  build: '2026-12-10e',
 
 
   // ---------- Online leaderboard ----------
@@ -320,6 +320,13 @@ export const CFG = {
     doubleDuration: 12,  // twin cannon duration in seconds
     healAmount: 35,
   },
+
+  // ---------- Railgun and blade parts (2026-12-10) ----------
+  // Railgun: one slug per railgun, 2400 a second (cannon: 900), 110 damage, then 1.1 s to reload. Several railguns
+  // share the sublinear rule cannons use (n^0.7 total). Blade: 45 damage to an enemy within reach of a blade's edge,
+  // then that enemy can't be cut again for 0.5 s; the blade takes nothing.
+  rail: { speed: 2400, life: 1.0, damage: 110, cooldown: 1.1 },
+  blade: { damage: 45, reach: 9, cooldown: 0.5 },
 
   // ---------- Power-up effects ----------
   power: {

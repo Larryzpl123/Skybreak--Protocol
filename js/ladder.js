@@ -14,7 +14,7 @@ import { Enemy } from './enemies.js';
 import { interceptPoint } from './weapons.js';
 import { buildBlueprintMesh } from './partMesh.js';
 import { PRESETS } from './blueprint.js';
-import { BIOME_KEYS, spawnAltitude } from './terrain.js';
+import { CITY_BIOME_KEYS, spawnAltitude } from './terrain.js';
 import { Weather } from './weather.js';
 
 const L = () => CFG.ladder;
@@ -77,7 +77,8 @@ export function aiSkill(level) {
 // each level has its own map (the map types in turn), always in clear weather: the fight is the point
 export function ladderMap(level) {
   const lv = Math.max(1, Math.floor(level));
-  return { biome: BIOME_KEYS[(lv - 1) % BIOME_KEYS.length], seed: 7000 + lv, weather: 'clear', daily: false, day: null, ladder: lv };
+  return { biome: CITY_BIOME_KEYS[(lv - 1) % CITY_BIOME_KEYS.length], seed: 7000 + lv,   // (the 6 maps the ladder was tuned on)
+    weather: 'clear', daily: false, day: null, ladder: lv };
 }
 
 /* ---------- The AI pilot ---------- */

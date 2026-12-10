@@ -256,12 +256,18 @@ export class Coop {
         return;
       case 'st': { const r = this.remotes.get(from); if (r) r.apply(m.s); return; }
       case 'sh':
-        if (this.isHost) for (const b of m.b || []) g.weapons.addRemoteBullet(b[0], b[1], b[2], b[3] || 0);
+        if (this.isHost) for (const b of m.b || []) g.weapons.addRemoteBullet(b[0], b[1], b[2], b[3] || 0, Math.min(b[4] || 0, CFG.rail.speed));
         return;
       case 'ms': {
         if (!this.isHost) return;
         const tgt = g.waves.enemies.find(e => e.id === m.id && e.alive), r = this.remotes.get(from);
         if (tgt && r) g.weapons.fireMissile({ missCd: 0, missiles: 1, pos: r.pos.clone(), forward: () => r.forward() }, tgt);
+        return;
+      }
+      case 'bl': {                                         // a teammate's blade cut an enemy
+        if (!this.isHost) return;
+        const e = g.waves.enemies.find(x => x.id === m.id && x.alive);
+        if (e) g.onEnemyHit(e, Math.min(Number(m.d) || 0, CFG.blade.damage), e.pos);
         return;
       }
       case 'ram': {
@@ -437,7 +443,8 @@ export class Coop {
     const fresh = this.versus ? [] : g.weapons.bullets.slice(shotsBefore);   // versus sends its own (versus.js)
     if (fresh.length) g.net.send('h', { t: 'sh', b: fresh.map(b => {
       const s = [[r1(b.pos.x), r1(b.pos.y), r1(b.pos.z)], [r3(b.dir.x), r3(b.dir.y), r3(b.dir.z)], b.dmg];
-      if (b.pierce) s.push(b.pierce);                     // Piercing: the host's copy goes through an enemy too
+      if (b.pierce || b.spd) s.push(b.pierce || 0);       // Piercing: the host's copy goes through an enemy too
+      if (b.spd) s.push(b.spd);                           // a railgun slug: its speed
       return s;
     }) }, true);
 
@@ -445,6 +452,8 @@ export class Coop {
     const p = g.plane;
     if (p.alive) {
       if (p.ramCd > 0) p.ramCd -= dt;
+      // Blade parts against my copy of the enemies: the host applies the cut
+      g.weapons.bladeStrike(p, [...this.ghosts.values()], (e, dmg) => g.net.send('h', { t: 'bl', id: e.id, d: dmg }, true), dt);
       for (const e of this.ghosts.values()) {
         const rr = Math.max(e.blastRadius || 0, e.radius + p.P.radius);
         if (e.pos.distanceToSquared(p.pos) >= rr * rr) continue;

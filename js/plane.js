@@ -91,6 +91,7 @@ export class Plane {
     this.missiles = P.missileStart ?? CFG.missile.startAmmo;
     this.reloadT = 0;              // time towards the next reloaded missile (pylons)
     this.gunCd = 0;
+    this.railCd = 0;               // railgun reload
     this.missCd = 0;
     this.treeHits = 0;
     this.ramCd = 0;
@@ -129,6 +130,7 @@ export class Plane {
     const boost = this.burnT > 0 ? CFG.power.burnMul : 1;
     const maxSpeed = P.speedMax * boost, cruise = P.speedBase * boost;
     if (this.gunCd > 0) this.gunCd -= dt;
+    if (this.railCd > 0) this.railCd -= dt;
     if (this.missCd > 0) this.missCd -= dt;
     // pylons reload missiles over time, up to the rack's capacity
     const cap = P.missileMax ?? CFG.missile.maxAmmo;

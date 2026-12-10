@@ -4,7 +4,8 @@
 
 import { deserialize } from './blueprint.js';
 
-export const LETTER = { core: 'c', structure: 's', wing: 'w', prop: 'p', jet: 'j', cannon: 'k', pylon: 'm', armor: 'a' };
+// one letter per part, never reused: old codes must keep loading (railgun / aileron / blade added 2026-12-10)
+export const LETTER = { core: 'c', structure: 's', wing: 'w', prop: 'p', jet: 'j', cannon: 'k', pylon: 'm', armor: 'a', railgun: 'r', aileron: 'l', blade: 'b' };
 const TYPE = Object.fromEntries(Object.entries(LETTER).map(([t, l]) => [l, t]));
 const PREFIX = 'SKY1.';
 
@@ -33,7 +34,7 @@ export function planeToCode(bp) {
 // Parts are picked out of the text wherever they are, so a code block, spaces, capital letters, words around the
 // list, or line breaks lost when pasting into a one-line box all do no harm.
 // -> null if the text holds no parts at all, else { ok: true, bp } or { ok: false, reason }
-const PART_TOKEN = /(?<![A-Za-z])([cswpjkma])(-?\d+),\s*(-?\d+),\s*(-?\d+)/gi;
+const PART_TOKEN = /(?<![A-Za-z])([cswpjkmarlb])(-?\d+),\s*(-?\d+),\s*(-?\d+)/gi;
 export function partsListToPlane(text, name = 'AI plane') {
   const toks = [...String(text || '').matchAll(PART_TOKEN)];
   if (!toks.length) return null;

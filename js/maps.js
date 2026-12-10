@@ -2,7 +2,7 @@
 // Ranked runs always use today's map (same for everyone, picked from the UTC date), so leaderboard scores compare
 // like with like. Every other choice in the hangar (random map, a specific map type) is for fun and never ranked.
 
-import { BIOMES, BIOME_KEYS, OLD_BIOME_KEYS } from './terrain.js';
+import { BIOMES, BIOME_KEYS, OLD_BIOME_KEYS, CITY_BIOME_KEYS } from './terrain.js';
 import { WEATHER, pickWeather } from './weather.js';
 
 // FNV-1a: turns the date string into a well mixed 32-bit number
@@ -20,13 +20,16 @@ export const dayString = (d = new Date(Date.now())) => d.toISOString().slice(0, 
 export const NEW_RULE_FROM = '2026-10-01';
 // The city joins the daily maps from this day (earlier days keep the maps they had: their scores were set on them)
 export const CITY_FROM = '2026-10-07';
-const typesOn = day => (day >= CITY_FROM ? BIOME_KEYS : OLD_BIOME_KEYS);
+// The volcano and the fjord join the daily maps from this day (with the new weather, weather.js NEW_WEATHER_FROM);
+// days before keep the maps they had
+export const NEW_MAPS_FROM = '2026-12-12';
+const typesOn = day => (day >= NEW_MAPS_FROM ? BIOME_KEYS : day >= CITY_FROM ? CITY_BIOME_KEYS : OLD_BIOME_KEYS);
 
 function firstRule(day) {
   const h = hashStr('skybreak:' + day);
   const biome = OLD_BIOME_KEYS[h % OLD_BIOME_KEYS.length];
   const seed = 1 + ((h >>> 4) % 99991);
-  const weather = pickWeather(biome, ((h >>> 12) % 1000) / 1000);
+  const weather = pickWeather(biome, ((h >>> 12) % 1000) / 1000, day);
   return { biome, seed, weather, daily: true, day };
 }
 const nextDay = d => new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
@@ -44,9 +47,9 @@ function newRule(day, prev1, prev2) {
   const biome = types[h % types.length];
   const seed = 1 + ((h >>> 4) % 99991);
   const r = ((h >>> 12) % 1000) / 1000;
-  let weather = pickWeather(biome, r);
+  let weather = pickWeather(biome, r, day);
   // not the same weather as yesterday (a sandstorm in the canyon right after one in the desert), if this map type has another
-  for (let k = 1; k < 8 && weather === prev1.weather; k++) weather = pickWeather(biome, (r + k * 0.37) % 1);
+  for (let k = 1; k < 8 && weather === prev1.weather; k++) weather = pickWeather(biome, (r + k * 0.37) % 1, day);
   return { biome, seed, weather, daily: true, day };
 }
 

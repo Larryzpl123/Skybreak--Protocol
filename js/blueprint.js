@@ -146,10 +146,60 @@ const DELTA = {
   ]),
 };
 
-export const PRESETS = [
+/* ---------- Samples with the parts added on 2026-12-10 (railgun, aileron, blade) ---------- */
+const RAILHAWK = {
+  name: 'Railhawk',
+  parts: sym([
+    // a sniper: one railgun on the nose for long hits, missiles for the rest; ailerons on the tips keep it nimble
+    P('core', 0, 0, 0),
+    P('structure', 0, 0, -1), P('railgun', 0, 0, -2),
+    P('structure', 0, 0, 1), P('structure', 0, 0, 2), P('jet', 0, 0, 3),
+    P('wing', 1, 0, 0), P('wing', 2, 0, 0), P('wing', 3, 0, 0), P('aileron', 4, 0, 0),
+    P('wing', 1, 0, 2),
+    P('pylon', 2, -1, 0),
+  ]),
+};
+const RAZORBACK = {
+  name: 'Razorback',
+  parts: sym([
+    // short, fast and sharp: blades on the nose and both wing tips, made to slice through enemies at speed
+    P('core', 0, 0, 0),
+    P('structure', 0, 0, -1), P('blade', 0, 0, -2), P('cannon', 1, 0, -1),
+    P('structure', 0, 0, 1), P('jet', 0, 0, 2),
+    P('wing', 1, 0, 0), P('wing', 2, 0, 0), P('blade', 3, 0, 0),
+    P('wing', 1, 0, 1),
+  ]),
+};
+const AEROBAT = {
+  name: 'Aerobat',
+  parts: sym([
+    // a propeller stunt plane: big light wings and four ailerons, the fastest roll and the tightest turn of the samples
+    P('core', 0, 0, 0),
+    P('prop', 0, 0, -1), P('cannon', 1, 0, -1),
+    P('structure', 0, 0, 1), P('structure', 0, 0, 2),
+    P('wing', 1, 0, 0), P('wing', 2, 0, 0), P('wing', 3, 0, 0), P('aileron', 4, 0, 0), P('aileron', 3, 0, 1),
+    P('wing', 1, 0, 2),
+  ]),
+};
+const LANCER = {
+  name: 'Lancer',
+  parts: sym([
+    // a heavy all-rounder: railgun and twin cannons up front, armor behind the core, blades on the wing tips
+    P('core', 0, 0, 0),
+    P('structure', 0, 0, -1), P('railgun', 0, 0, -2), P('cannon', 1, 0, -1),
+    P('armor', 0, 0, 1), P('jet', 0, 0, 2),
+    P('wing', 1, 0, 0), P('wing', 2, 0, 0), P('blade', 3, 0, 0),
+    P('wing', 1, 0, 1), P('wing', 2, 0, 1),
+  ]),
+};
+
+// The 10 original samples. The AI test's Duels grade is "how often does it beat these", the AI Ladder flies them and
+// the per-plane boards know them, so this list never changes (new samples go after it).
+export const BENCHMARK = [
   DEFAULT_BLUEPRINT, INTERCEPTOR, GUNSHIP, TRAINER, BIPLANE,
   MISSILE_BOAT, FORTRESS, STRIKE, SCOUT, DELTA,
 ];
+export const PRESETS = [...BENCHMARK, RAILHAWK, RAZORBACK, AEROBAT, LANCER];
 
 // Pick a random sample plane (for the Random Sample Plane button and the N key). `exclude` avoids drawing the same plane twice in a row.
 export function randomPreset(exclude = null) {

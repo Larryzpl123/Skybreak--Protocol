@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { heightAt, updateTrees, restoreTrees, setMap, BIOMES, getTrees } from './terrain.js';
-import { Weather, WEATHER } from './weather.js';
+import { Weather, WEATHER, sunOf, hemiOf } from './weather.js';
 import { TRAINING_MAP, mapLabel } from './maps.js';
 import { Plane } from './plane.js';
 import { Weapons, pickTarget, pickMissileTarget, interceptPoint } from './weapons.js';
@@ -86,6 +86,10 @@ function applyMap(map) {
   const dim = 1 - (W.dark || 0);
   hemi.intensity = 0.95 * dim;
   sun.intensity = 1.15 * dim;
+  const S = sunOf(map.weather);                    // dusk: a low orange sun; night: a pale moon light (weather.js)
+  sun.position.set(...S.pos);
+  if (sun.color) sun.color.setHex(S.color);
+  if (hemi.color) hemi.color.setHex(hemiOf(map.weather));
   flightMap = map;
   document.getElementById('mapName').textContent = mapLabel(map);
 }
@@ -968,6 +972,7 @@ function update(dt) {
   // Note: collision damage needs a cooldown AND must push the player out.
   // Small enemies explode on impact, so they only count once; but the boss doesn't disappear,
   // so while you are inside its radius it deals damage EVERY FRAME: 30 damage x 60fps = 1800 DPS, instant death.
+  weapons.bladeStrike(plane, waves.enemies, onEnemyHit, dt);   // Blade parts cut before the plane itself touches anything
   if (plane.ramCd > 0) plane.ramCd -= dt;
   for (const e of waves.enemies) {
     if (!e.alive || !plane.alive) continue;
@@ -1170,6 +1175,7 @@ function render(dt) {
   camera.updateProjectionMatrix();
 
   skyDome.update(dt, camera);
+  if (Weather.shake > 0.25) shakeT = Math.max(shakeT, 0.08 * Weather.shake);   // the Gusts weather: a little camera shake
   renderer.render(scene, camera);
 }
 

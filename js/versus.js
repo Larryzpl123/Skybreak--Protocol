@@ -152,7 +152,11 @@ export class Versus {
     // my new bullets: everyone else checks them against their own plane
     const fresh = g.weapons.bullets.slice(nb);
     if (fresh.length) {
-      this.send({ t: 'vsh', o: this.me, b: fresh.map(b => [[r1(b.pos.x), r1(b.pos.y), r1(b.pos.z)], [r3(b.dir.x), r3(b.dir.y), r3(b.dir.z)], r1(b.dmg * V.gunMul)]) });
+      this.send({ t: 'vsh', o: this.me, b: fresh.map(b => {
+        const s = [[r1(b.pos.x), r1(b.pos.y), r1(b.pos.z)], [r3(b.dir.x), r3(b.dir.y), r3(b.dir.z)], r1(b.dmg * V.gunMul)];
+        if (b.spd) s.push(b.spd);                         // a railgun slug: its speed
+        return s;
+      }) });
     }
 
     // mid-air collisions with other players: each side takes the hit on its own screen
@@ -303,7 +307,8 @@ export class Versus {
       case 'vsh':
         relay();
         if (m.o === this.me || !Array.isArray(m.b)) return;
-        for (const b of m.b.slice(0, 64)) g.weapons.addPvpShot(b[0], b[1], Math.min(b[2], CFG.gun.damage * 3), m.o);
+        // (the cap: a railgun slug is the hardest single shot there is)
+        for (const b of m.b.slice(0, 64)) g.weapons.addPvpShot(b[0], b[1], Math.min(b[2], b[3] ? CFG.rail.damage * V.gunMul : CFG.gun.damage * 3), m.o, Math.min(b[3] || 0, CFG.rail.speed));
         return;
       case 'vms': {
         relay();

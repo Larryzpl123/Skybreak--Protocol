@@ -391,7 +391,7 @@ export class Hangar {
         return;
       }
     }
-    const idx = '1234567'.indexOf(k);
+    const idx = '1234567890'.indexOf(k);   // (0 = the tenth part)
     if (idx >= 0) { this.select(PLACEABLE[idx]); return; }
     if (k === 'm') { this.toggleMirror(); return; }
     if (k === 'enter') { this.trySortie(); return; }
@@ -1136,7 +1136,7 @@ export class Hangar {
       const d = PARTS[type];
       const row = document.createElement('div');
       row.className = 'hgPart';
-      row.innerHTML = `<span class="hgKey">${i + 1}</span>
+      row.innerHTML = `<span class="hgKey">${d.key || (i + 1) % 10}</span>
         <span class="hgSwatch" style="background:${hex(d.color)}"></span>
         <span class="hgPName">${d.name}</span><span class="hgCost">${d.load}<i> load</i></span>`;
       row.onclick = () => this.select(type);
@@ -1148,17 +1148,19 @@ export class Hangar {
     this.statKeys = [
       ['weight', 'WEIGHT'], ['twr', 'THRUST / WEIGHT'], ['wl', 'WING LOADING'],
       ['speed', 'TOP SPEED'], ['turn', 'TURN'], ['roll', 'ROLL'], ['accel', 'ACCELERATION'],
-      ['hull', 'HULL'], ['guns', 'CANNONS'], ['msl', 'MISSILES'], ['size', 'HITBOX'], ['bal', 'BALANCE'],
+      ['hull', 'HULL'], ['guns', 'CANNONS'], ['xw', 'RAILGUN / BLADES'], ['msl', 'MISSILES'], ['size', 'HITBOX'], ['bal', 'BALANCE'],
       ['best', 'YOUR BEST'],
     ];
     const rows = this.$('hgStatRows');
     this.statEls = {};
+    this.statRows = {};
     for (const [k, label] of this.statKeys) {
       const r = document.createElement('div');
       r.className = 'hgRow';
       r.innerHTML = `<span>${label}</span><b></b>`;
       rows.appendChild(r);
       this.statEls[k] = r.querySelector('b');
+      this.statRows[k] = r;
     }
     // the right panel: while some rows are hidden under the pinned leaderboard card (a short window), the card casts
     // a shadow over them (class "more")
@@ -1240,7 +1242,10 @@ export class Hangar {
     // Show the real firepower multiplier instead of the cannon count, so whether another cannon is worth it is readable at a glance
     E.guns.innerHTML = s.cannons.length
       ? `×${s.cannons.length} <span style="opacity:.7">(firepower ×${Math.pow(s.cannons.length, 0.7).toFixed(2)})</span>`
-      : '<span class="bad">none</span>';
+      : s.rails.length || s.blades.length || s.pylons ? '<span style="opacity:.6">none</span>' : '<span class="bad">none</span>';
+    // railguns and blades (2026-12-10): their own row, shown only on a plane that has them
+    E.xw.textContent = `${s.rails.length} / ${s.blades.length}`;
+    this.statRows.xw.style.display = s.rails.length || s.blades.length ? '' : 'none';
     // what you start with / what the rack holds (it used to show the rack as if you started with it: "4" but 1 at the start)
     E.msl.textContent = sp ? `${sp.missileStart} / ${sp.missileMax}` + (s.pylons ? ` (+1 / ${(CFG.missile.reloadPerPylon / s.pylons).toFixed(1)} s)` : '') : '-';
     E.size.textContent = sp ? sp.radius.toFixed(1) : '-';

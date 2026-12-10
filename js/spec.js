@@ -85,7 +85,7 @@ export function specFromStats(s) {
   const speedMax   = clamp(B.speedMax * softcap(topSpeed(s) / R.vTop), 140, 560);
   const speedBase  = B.speedBase * speedMax / B.speedMax;
   const turnMul    = clamp(Math.pow(R.wl / s.wingLoading, 0.55), 0.45, 1.6);   // wing loading -> turning
-  const rollMul    = clamp(Math.pow(R.inertia / s.rollInertia, 0.35), 0.5, 1.4); // inertia -> roll
+  const rollMul    = clamp(Math.pow(R.inertia / s.rollInertia, 0.35) * (1 + (s.aileronBoost || 0)), 0.5, 1.7); // inertia -> roll (ailerons add to it)
   const accelMul   = clamp(s.twr / R.twr, 0.4, 2.2);                             // thrust-to-weight -> acceleration
   const speedMin   = Math.min(
     clamp(B.speedMin * Math.sqrt(s.wingLoading / R.wl), 60, 190),                // wing loading -> stall speed
@@ -98,6 +98,8 @@ export function specFromStats(s) {
   // Sublinear firepower: n cannons = n^0.7 times the total (1 -> 1.0, 2 -> 1.62, 3 -> 2.16).
   // With linear stacking, the presets ranked almost exactly by cannon count: stacking guns was the only right answer.
   // Each cannon still fires its own stream (you still see 3 tracer lines); each bullet's damage is just scaled down.
+  // Railguns and blades scale the same sublinear way
+  const nRails = (s.rails || []).length, nBlades = (s.blades || []).length;
   const nGuns = s.cannons.length;
   const firepower = nGuns ? Math.pow(nGuns, 0.7) : 0;
   const gunDamageMul = nGuns ? firepower / nGuns : 1;
@@ -113,6 +115,11 @@ export function specFromStats(s) {
     pitchDrift, rollBias,
     // muzzle positions in plane-local coordinates (cell center, nudged forward to act as the muzzle)
     cannonMounts: s.cannons.map(c => ({ x: c.x * CELL, y: c.y * CELL, z: c.z * CELL - CELL * 0.8 })),
+    railMounts: (s.rails || []).map(c => ({ x: c.x * CELL, y: c.y * CELL, z: c.z * CELL - CELL })),
+    railDamageMul: nRails ? Math.pow(nRails, 0.7) / nRails : 1,
+    // a blade's edge: the outer side of its cell (wing tip blades cut outward, a nose blade forward)
+    bladeMounts: (s.blades || []).map(c => ({ x: c.x * CELL + Math.sign(c.x) * CELL * 0.5, y: c.y * CELL, z: c.z * CELL - (c.x === 0 ? CELL * 0.5 : 0) })),
+    bladeDamageMul: nBlades ? Math.pow(nBlades, 0.7) / nBlades : 1,
     // the plane's outer points (wing tips, nose, tail, belly), plane-local: these touching the ground is a crash too
     // (reported: a long-winged plane skimming the ground with its wings in the ground; only the middle counted)
     tips: (s.tips || []).map(t => ({ x: t.x * CELL, y: t.y * CELL, z: t.z * CELL })),

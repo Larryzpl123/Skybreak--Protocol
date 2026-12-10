@@ -17,7 +17,7 @@ import { Waves, Drops } from './waves.js';
 import { applyPowerup } from './powerups.js';
 import { Autopilot } from './autopilot.js';
 import { makeDuel } from './duel.js';
-import { PRESETS } from './blueprint.js';
+import { BENCHMARK } from './blueprint.js';   // the 10 original samples: the Duels grade measures against these
 import { computeStats } from './parts.js';
 import { specFromStats } from './spec.js';
 import { restoreTrees } from './terrain.js';
@@ -73,7 +73,7 @@ export async function testPlane(parts, { onProgress = () => {}, seed = 12345, sl
   const spec = specFromStats(computeStats(parts));
   const rng = mulberry32(seed);
   const scene = new THREE.Scene();               // never drawn: nothing reaches the GPU
-  const totalWork = waveRuns + PRESETS.length;
+  const totalWork = waveRuns + BENCHMARK.length;
   let done = 0;
   const slices = sliced(rng, sliceFrames);
 
@@ -93,7 +93,7 @@ export async function testPlane(parts, { onProgress = () => {}, seed = 12345, sl
 
   // ---- duels against the 10 sample planes ----
   const vs = [];
-  for (const preset of PRESETS) {
+  for (const preset of BENCHMARK) {
     const r = await duelSeries(scene, spec, specFromStats(computeStats(preset.parts)), DUELS, rng, slices);
     vs.push({ name: preset.name, share: r.share });
     onProgress(++done / totalWork);
@@ -156,6 +156,7 @@ function waveRun(scene, spec, rng) {
       const ev = waves.update(DT, plane, weapons);
       weapons.missileMul = 1 + Math.max(0, waves.wave - 1) * CFG.missile.damagePerWave;
       if (ev === 'wave-start' && prev > 0) plane.heal(CFG.wave.clearHeal);
+      weapons.bladeStrike(plane, waves.enemies, onEnemyHit, DT);
       if (plane.ramCd > 0) plane.ramCd -= DT;
       for (const e of waves.enemies) {
         if (!e.alive || !plane.alive) continue;

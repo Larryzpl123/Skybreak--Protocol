@@ -1,4 +1,4 @@
-// js/presettests.js: the AI Test grades of the 10 sample planes, shipped with the game so a player opening a sample
+// js/presettests.js: the AI Test grades of the sample planes, shipped with the game so a player opening a sample
 // sees its Waves / Duels grades at once instead of testing all 10 (feedback 2026-12). Keyed like Save.data.planeTests
 // (planetest.js planeKey); a sample changed by even one part has another key and shows "-" again.
 //
@@ -19,5 +19,9 @@ export const PRESET_TESTS = {
     '8867eb7a': { wave: 11.7, waveGrade: 'C', share: 0.713, duelGrade: 'A' },   // Strike Fighter
     'bf4764ea': { wave: 14.7, waveGrade: 'B', share: 0.5, duelGrade: 'B' },   // Long-Wing Scout
     'fcd9c4d3': { wave: 15, waveGrade: 'B', share: 0.288, duelGrade: 'C' },   // Delta Dart
+    'a96391fc': { wave: 11.7, waveGrade: 'C', share: 0.5, duelGrade: 'B' },   // Railhawk
+    'fea93ca2': { wave: 12.3, waveGrade: 'C', share: 0.363, duelGrade: 'C' },   // Razorback
+    'fcf5ecbe': { wave: 12.7, waveGrade: 'C', share: 0.2, duelGrade: 'D' },   // Aerobat
+    '52a950d5': { wave: 17.3, waveGrade: 'A', share: 0.55, duelGrade: 'B' },   // Lancer
   },
 };
