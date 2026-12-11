@@ -420,7 +420,8 @@
   .rsTable tr.rsMe td{background:rgba(255,216,77,.12);color:#fff}
   .rsGap td{color:var(--dim);text-align:center;padding:2px}
   .rsYou{font-size:13px;margin-bottom:10px} .rsYou b{color:var(--gold)}
-  .rsTabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+  .rsTabs{display:flex;gap:5px;margin:4px 0 10px;overflow-x:auto}   /* one row (10 tabs since the Planes board); a narrow screen scrolls it */
+  .rsTabs .hgBtn{flex:1 1 auto;padding:6px 6px;white-space:nowrap}
   .rsU{font-size:10px;color:var(--dim);font-style:italic;margin-left:4px}
   #hgPilotName{font-size:26px;font-weight:800;margin:10px 0;color:var(--gold)} #hgPilotName span{font-size:14px;color:var(--dim)}
   .instCols{display:flex;gap:14px;margin:8px 0;font-size:13px;line-height:1.45} .instCols>div{flex:1}
@@ -977,7 +978,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-12-11c';
+  window.__EXPECT_BUILD = '2026-12-11d';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.
