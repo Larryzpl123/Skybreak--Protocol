@@ -5,7 +5,7 @@ export const CFG = {
 
   // Build id: the self-check in index.html compares against this. A mismatch means the browser is running stale cached JS.
   // Whenever the code changes, bump this AND __EXPECT_BUILD in index.html.
-  build: '2026-12-10f',
+  build: '2026-12-10h',
 
 
   // ---------- Online leaderboard ----------
@@ -20,8 +20,8 @@ export const CFG = {
     // 6000 -> 10000 (2026-10-06): players kept hitting the edge. Segments 220 -> 360 keeps the same detail (28 m a cell).
     size: 10000,         // map edge length (square arena; you get pushed back at the edge)
     segments: 360,       // terrain grid segments (130k vertices, built once per map)
-    ceiling: 2500,       // highest you can fly (it was 1500); the last ceilingSoft below it gets harder to climb
-    ceilingSoft: 400,
+    ceiling: 3600,       // the hard top for everything; how high a plane really gets is its own ceiling (atmosphere below)
+    ceilingSoft: 400,    // the last stretch below a plane's ceiling: climbing gets weaker, then stops
     maxHeight: 420,      // tallest peak
     seaLevel: 0,
     fogNear: 900,
@@ -138,6 +138,7 @@ export const CFG = {
   // ---------- Enemies ----------
   enemy: {
     fighter: {
+      ceiling: 2500,         // how high it can fly (atmosphere): a jet fighter like the Stock Fighter
       hp: 40,
       speed: 150,
       turnRate: 1.1,
@@ -156,6 +157,7 @@ export const CFG = {
     // Kamikaze drone: small, fast, fragile, never shoots. Dives straight at you and explodes on contact.
     // It uses an attacker slot while diving, so drones can't all dive at once.
     drone: {
+      ceiling: 2300,         // small, fast, short wings: a little lower
       hp: 18, speed: 235, radius: 9,
       ramDamage: 22,      // the explosion when it reaches you
       blastRadius: 45,    // proximity fuse: explodes when this close, so near misses count
@@ -169,12 +171,14 @@ export const CFG = {
     // Heavy bomber: slow, tough, big target. A tail turret fires short bursts in any direction.
     // Always drops a power-up. Solid like the boss: ramming it pushes you off instead of trading planes.
     bomber: {
+      ceiling: 1800,         // heavy and slow, propellers: the lowest
       hp: 170, speed: 95, turnRate: 0.45, radius: 30, orbitDist: 520,
       gunDamage: 6, gunSpeed: 380, gunRange: 950, burst: 3, burstGap: 0.18, burstCooldown: 2.8,
       score: 300, from: 4,
     },
     // Ace: turns hard, leads its shots well, and rolls out of the way when you hold it in your sights.
     ace: {
+      ceiling: 2800,         // light and powerful: the highest
       hp: 60, speed: 205, turnRate: 1.9, radius: 14,
       // Feedback (2026-12, "the fast white plane"): it starts slower and grows to full speed. slowSpeed on its first wave
       // (from), full `speed` from fullSpeedWave on, a straight line in between (waves.js aceSpeed). The AI Ladder is untouched.
@@ -190,12 +194,14 @@ export const CFG = {
     // Shield carrier: never shoots. Keeps its distance and shields every enemy near it
     // (they take only shieldFactor of the damage), so it should be the first thing you kill.
     carrier: {
+      ceiling: 2000,         // heavy, never fights
       hp: 90, speed: 120, turnRate: 0.9, radius: 16, standoffDist: 720,
       shieldRange: 450, shieldFactor: 0.2,
       score: 200, from: 8,
     },
 
     boss: {
+      ceiling: 2400,         // it hovers (hoverHeight), but never higher than this
       // WARNING: don't tune this against the test bot. The bot flies straight at the boss, never stops firing and never dodges,
       // so it spends about twice as long on target as a human and systematically overestimates player DPS.
       // Assuming a human spends half the time maneuvering: 37% accuracy x 178 DPS x 0.5 = about 33 effective DPS,
@@ -227,7 +233,9 @@ export const CFG = {
   wave: {
     baseCount: 2,        // enemies in wave 1 (3 -> 2, a gentler start)
     countPerWave: 0.8,   // added per wave (1.1 -> 0.8, a slower ramp)
-    maxCount: 14,
+    maxCount: 12,        // 14 -> 12 (2026-12-10, with maxAttackersCap 5 -> 4): enemies no longer wait out of reach (past the
+                         // edge, above everyone's ceiling), so more of them were really fighting. Set so the AI test's
+                         // Truth (the best player design, 35 waves in a person's hands) is back to S, the stock fighter a C
     bossEvery: 5,        // a boss every 5 waves
     hpScale: 0.09,       // enemy hp +9% per wave
     spawnDist: 1600,     // spawn distance from the player
@@ -238,7 +246,7 @@ export const CFG = {
     // This decouples enemy count from bullet density. Without it, difficulty grows linearly and explodes.
     maxAttackers: 2,
     attackerEveryWaves: 3,  // +1 attacker slot every 3 waves
-    maxAttackersCap: 5,
+    maxAttackersCap: 4,
   },
 
   // ---------- Drops ----------
@@ -323,6 +331,15 @@ export const CFG = {
     healAmount: 35,
   },
 
+  // ---------- Thin atmosphere (2026-12-10) ----------
+  // This planet's air thins fast with height (density e^(-h / scale)). Wings lift less in thin air and engines push
+  // less (a propeller loses its push like the air, a jet a little slower: jetLoss), so every plane has its own ceiling:
+  // the height where it can't climb any more. spec.js works it out from the build (wing loading, thrust/weight, jets
+  // or props), scaled so the Stock Fighter's ceiling stays at stockCeiling (where everyone's used to be). Over the last
+  // world.ceilingSoft below it the climb fades out and the plane gets sluggish (thinFeel: up to 25 % less turn).
+  // Enemies have ceilings too, from what they are (enemy.<type>.ceiling): heavy bombers low, the light Ace high.
+  atmosphere: { scale: 1500, jetLoss: 0.7, stockCeiling: 2500, min: 1200, thinFeel: 0.25 },
+
   // ---------- Railgun and blade parts (2026-12-10) ----------
   // Railgun: one slug per railgun, 2400 a second (cannon: 900), 110 damage, then `cooldown` s to reload. Several
   // railguns share the sublinear rule cannons use (n^0.7 total). A slug goes on through every enemy that is not solid
@@ -343,7 +360,10 @@ export const CFG = {
     empRadius: 700, empDamage: 60,      // damages every enemy within 700 (the carrier shield still applies)
     empClearRadius: 1200,               // and deletes every enemy bullet within 1200
     burnTime: 8, burnMul: 1.3,          // afterburner: top speed, cruise speed and turn rates x1.3
-    focusTime: 6, focusMul: 0.5,        // focus: every enemy moves, turns and reloads at half speed for 6 s (their bullets in the air don't slow)
+    focusTime: 6, focusMul: 0.7,        // focus (reworked 2026-12-10): time itself runs at x0.7
+                                        // for 6 s of game time (about 8.6 s for you): everything, your plane, bullets, missiles and
+                                        // timers included, so what you get is time to think. Co-op (other players' planes can't be
+                                        // slowed): the enemies move, turn and reload at x0.7, on the host
     pierceTime: 10,                     // piercing: for 10 s each cannon bullet goes through the first enemy it hits and can hit one more
     wingmanTime: 20,                    // wingman: a friendly plane for 20 s (wingman.js)
     wingman: { slot: [90, -60], range: 1400,   // slot: [to your right, behind you] (negative = ahead: kept in view, clear of the camera)

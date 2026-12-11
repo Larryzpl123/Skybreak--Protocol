@@ -31,6 +31,31 @@ function fbm(x, y) {
   return sum / norm;
 }
 
+/* ---------- Wrap-around maps (2026-12-10): the same noise, but repeating every map width ----------
+   On a wrap-around map you fly off one edge and come back in at the other, so the ground must join up: the noise
+   lattice repeats every `cells` cells, and the map is exactly that many cells across (pfbm(x, y, cells) for x, y in
+   0..1 of the map). Each octave doubles the frequency (2, not 2.03), so every octave repeats too. ox, oy: the seed's
+   shift, in whole cells, so it keeps repeating. */
+function pnoise(x, y, P, ox, oy) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const m = v => ((v % P) + P) % P;
+  const x0 = m(xi) + ox, x1 = m(xi + 1) + ox, y0 = m(yi) + oy, y1 = m(yi + 1) + oy;
+  const a = hash2(x0, y0), b = hash2(x1, y0), c = hash2(x0, y1), d = hash2(x1, y1);
+  const u = smooth(xf), v = smooth(yf);
+  return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
+}
+// u, v: position in map widths (any value: it repeats every 1); cells: lattice cells across the map (a whole number)
+function pfbm(u, v, cells, ox = 0, oy = 0) {
+  let sum = 0, amp = 1, P = cells, norm = 0;
+  for (let i = 0; i < 5; i++) {
+    sum += pnoise(u * P, v * P, P, ox + i * 131, oy + i * 71) * amp;
+    norm += amp;
+    amp *= 0.5; P *= 2;
+  }
+  return sum / norm;
+}
+
 /* ---------- Biomes ----------
    A map is { biome, seed }. The seed shifts the noise, so every seed is a different map of the same kind;
    forest with seed 0 is exactly the original map. colors = [low, mid, high] vertex colors. */
@@ -65,10 +90,19 @@ export const CITY_BIOME_KEYS = ['forest', 'desert', 'snow', 'islands', 'canyon',
 const liquid = b => !!(BIOMES[b] && (BIOMES[b].water || BIOMES[b].lava));
 export const BIOME_KEYS = Object.keys(BIOMES);
 
-let MAP = { biome: 'forest', seed: 0 };
+let MAP = { biome: 'forest', seed: 0, wrap: false };
 let CONES = [];                           // the volcano map's volcanoes { x, z, r, h }, placed from the seed (setMap)
 let OX = 0, OZ = 0;                       // noise offset from the seed (0 for seed 0)
 export function currentMap() { return MAP; }
+export const mapWraps = () => !!MAP.wrap;
+// on a wrap-around map: the same place, folded into the map square around the origin (-size/2 .. size/2)
+export const wrapCoord = v => { const S = CFG.world.size; return v - S * Math.round(v / S); };
+// the copy of x (a wrap-around map repeats every map width) nearest to ref (on other maps: x itself)
+export const nearCopy = (x, ref) => (MAP.wrap ? ref + wrapCoord(x - ref) : x);
+// Wrap-around maps: every game keeps its own plane's coordinates (they grow past the map edge as it flies on), so a
+// position from another game (co-op, versus) becomes the copy nearest to something here: [x, y, z] -> a Vector3 near
+// ref. On a map that doesn't wrap this is the position itself.
+export const localPos = (p, ref) => new THREE.Vector3(ref ? nearCopy(p[0], ref.x) : p[0], p[1], ref ? nearCopy(p[2], ref.z) : p[2]);
 
 // Start high enough to clear everything near the spawn point (tall snow peaks can stand right outside the basin).
 // 340 on every map where that is already safe, so the original map and all the flight tests are unchanged.
@@ -92,6 +126,7 @@ function seedOffset(seed) {
 
 // Raw ground height (for islands this goes below the sea; see heightAt for what you can crash into)
 export function groundAt(x, z) {
+  if (MAP.wrap) return wrapGroundAt(x, z);
   const s = 0.00055;                     // terrain scale
   const X = x + OX, Z = z + OZ;
   let h;
@@ -154,10 +189,68 @@ export function groundAt(x, z) {
   return h;
 }
 
+// The same kinds of ground on a wrap-around map: the same shapes as groundAt, from the repeating noise (pfbm), with
+// lattice sizes as close as a whole number allows to the ones above (5.5 cells across the map -> 6, and so on).
+let WOX = 0, WOZ = 0;                     // the seed's shift in whole lattice cells
+function wrapGroundAt(x, z) {
+  const S = CFG.world.size;
+  const u = x / S, v = z / S;             // map widths; the noise repeats every 1
+  const n = (cells, a = 0, b = 0) => pfbm(u, v, cells, WOX + a, WOZ + b);
+  let h;
+  switch (MAP.biome) {
+    case 'desert': {
+      const base = Math.pow(n(3), 1.3) * 140;
+      // dunes: the same ridges, at a slant that repeats across the map (17 and 8 waves per map width)
+      const dune = Math.pow(1 - Math.abs(Math.sin(2 * Math.PI * (17 * u + 8 * v) + n(6) * 8)), 2) * 45;
+      h = base + dune;
+      break;
+    }
+    case 'snow': h = Math.pow(n(5), 1.55) * 640; break;
+    case 'islands': h = Math.pow(n(7), 1.4) * 560 - 200; break;
+    case 'volcano': {
+      h = n(5) * 300 - 125;
+      for (const c of CONES) {
+        const d = Math.hypot(wrapCoord(x - c.x), wrapCoord(z - c.z));
+        if (d >= c.r) continue;
+        const cone = c.h * Math.pow(1 - d / c.r, 1.6);
+        const crater = d < c.r * 0.12 ? (1 - d / (c.r * 0.12)) * c.h * 0.22 : 0;
+        h = Math.max(h, cone - crater);
+      }
+      break;
+    }
+    case 'fjord': {
+      const mount = Math.pow(n(4), 1.15) * 900;
+      const ridge = Math.abs(n(6, 57, 23) - 0.5);
+      const wall = smooth(Math.min(1, Math.max(0, (ridge - 0.04) / 0.08)));
+      h = -70 + wall * (mount + 70);
+      break;
+    }
+    case 'city': h = 6 + n(3) * 22; break;
+    case 'canyon': {
+      const ridge = Math.abs(n(8, 31, 12) - 0.5);
+      const wall = smooth(Math.min(1, Math.max(0, (ridge - 0.03) / 0.06)));
+      h = 30 + wall * (200 + n(4) * 60);
+      break;
+    }
+    default: h = Math.pow(n(6), 1.9) * CFG.world.maxHeight;
+  }
+  // the spawn basin, around the origin and every copy of it
+  const d = Math.hypot(wrapCoord(x), wrapCoord(z));
+  const r = CFG.world.spawnClearRadius;
+  if (d < r) {
+    const t = smooth(d / r);
+    h *= t;
+    if (MAP.biome === 'volcano') h += (1 - t) * 45;
+  }
+  return h;
+}
+
 /* ---------- City buildings ---------- */
 // The city is a grid of blocks with streets between them. Each block has one building (or is a park), sized and
 // coloured from the seed, so everyone gets the same city. Downtown (away from the spawn plaza) has the skyscrapers.
-export const CITY = { block: 220, street: 70, downtown: [2600, -1800], plaza: 900 };
+export const CITY = { block: 220, street: 70, downtown: [2600, -1800], plaza: 900, wrapBlocks: 45 };
+// a wrap-around city has a whole number of blocks across the map (45 of 222 m), so the street grid joins up
+const cityBlock = () => (MAP.wrap ? CFG.world.size / CITY.wrapBlocks : CITY.block);
 function cityHash(cx, cz) {
   let h = Math.imul(cx * 73856093 ^ cz * 19349663 ^ (MAP.seed * 83492791), 0x5bd1e995) >>> 0;
   h = (h ^ (h >>> 13)) >>> 0; h = Math.imul(h, 0x5bd1e995) >>> 0; h = (h ^ (h >>> 15)) >>> 0;
@@ -165,19 +258,24 @@ function cityHash(cx, cz) {
 }
 // the building on the block at (cx, cz): { x0, x1, z0, z1, top, hue } or null (a park, or the spawn plaza)
 export function cityBuilding(cx, cz) {
-  const B = CITY.block, half = (B - CITY.street) / 2;
+  const B = cityBlock(), half = (B - CITY.street) / 2;
   const mx = (cx + 0.5) * B, mz = (cz + 0.5) * B;
-  if (Math.hypot(mx, mz) < CITY.plaza) return null;
-  const r = cityHash(cx, cz);
+  // (wrap-around: the block's own copy in the map square decides what stands on it, so every copy matches)
+  const N = CITY.wrapBlocks, hx = MAP.wrap ? ((cx % N) + N) % N : cx, hz = MAP.wrap ? ((cz % N) + N) % N : cz;
+  const wx = MAP.wrap ? wrapCoord(mx) : mx, wz = MAP.wrap ? wrapCoord(mz) : mz;
+  if (Math.hypot(wx, wz) < CITY.plaza) return null;
+  const r = cityHash(hx, hz);
   if (r < 0.14) return null;                                        // a park
-  const r2 = cityHash(cx + 9173, cz - 3311), r3 = cityHash(cx - 777, cz + 4242);
-  const down = Math.max(0, 1 - Math.hypot(mx - CITY.downtown[0], mz - CITY.downtown[1]) / 3200);
+  const r2 = cityHash(hx + 9173, hz - 3311), r3 = cityHash(hx - 777, hz + 4242);
+  const dX = MAP.wrap ? wrapCoord(wx - CITY.downtown[0]) : wx - CITY.downtown[0], dZ = MAP.wrap ? wrapCoord(wz - CITY.downtown[1]) : wz - CITY.downtown[1];
+  const down = Math.max(0, 1 - Math.hypot(dX, dZ) / 3200);
   const top = 30 + r2 * 80 + down * down * (180 + r3 * 360);          // 30-110 m out of town, up to about 650 downtown
   const w = half * (0.7 + r3 * 0.3), d = half * (0.7 + r2 * 0.3);
   return { x0: mx - w, x1: mx + w, z0: mz - d, z1: mz + d, top, hue: r3 };
 }
 function buildingTopAt(x, z) {
-  const b = cityBuilding(Math.floor(x / CITY.block), Math.floor(z / CITY.block));
+  const B = cityBlock();
+  const b = cityBuilding(Math.floor(x / B), Math.floor(z / B));
   return b && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 ? b.top : 0;
 }
 
@@ -218,10 +316,12 @@ function vertexColor(c, h, B, cols) {
 let cityMesh = null;
 // the buildings: one box shape for all of them, each placed, sized and coloured (one draw call)
 function buildCity(scene) {
-  const half = CFG.world.size / 2, B = CITY.block;
+  const half = CFG.world.size / 2, B = cityBlock();
   const list = [];
-  for (let cx = Math.floor(-half / B); cx < Math.ceil(half / B); cx++) {
-    for (let cz = Math.floor(-half / B); cz < Math.ceil(half / B); cz++) { const b = cityBuilding(cx, cz); if (b) list.push(b); }
+  // (wrap-around: exactly one map width of blocks, so the copies of this mesh next to it join up)
+  const c0 = MAP.wrap ? -Math.floor(CITY.wrapBlocks / 2) : Math.floor(-half / B), c1 = MAP.wrap ? c0 + CITY.wrapBlocks : Math.ceil(half / B);
+  for (let cx = c0; cx < c1; cx++) {
+    for (let cz = c0; cz < c1; cz++) { const b = cityBuilding(cx, cz); if (b) list.push(b); }
   }
   const geo = new THREE.BoxGeometry(1, 1, 1);
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -256,6 +356,25 @@ function shoreStep(h) {
   return SEA + Math.sign(d) * out;
 }
 
+// wrap-around: the vertices on opposite edges are the same ground; give them the same normal, or the light shows a seam
+function joinEdgeNormals(geo, n) {
+  const nr = geo.attributes && geo.attributes.normal;
+  if (!nr || !nr.array) return;                   // (the tests' stand-in three.js has no normals)
+  const A = nr.array, w = n + 1;
+  const join = list => {
+    let x = 0, y = 0, z = 0;
+    for (const i of list) { x += A[i * 3]; y += A[i * 3 + 1]; z += A[i * 3 + 2]; }
+    const l = Math.hypot(x, y, z) || 1;
+    for (const i of list) { A[i * 3] = x / l; A[i * 3 + 1] = y / l; A[i * 3 + 2] = z / l; }
+  };
+  for (let k = 0; k <= n; k++) {
+    join([k * w, k * w + n]);                     // left and right edges, row k
+    join([k, n * w + k]);                         // top and bottom edges, column k
+  }
+  join([0, n, n * w, n * w + n]);                 // the four corners
+  nr.needsUpdate = true;
+}
+
 export function buildTerrain(scene) {
   const { size, segments } = CFG.world;
   const B = BIOMES[MAP.biome];
@@ -276,6 +395,7 @@ export function buildTerrain(scene) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
+  if (MAP.wrap) joinEdgeNormals(geo, segments);
 
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   terrainMesh = new THREE.Mesh(geo, mat);
@@ -283,6 +403,8 @@ export function buildTerrain(scene) {
   scene.add(terrainMesh);
 
   if (MAP.biome === 'city') buildCity(scene);
+  addCopies(scene, terrainMesh);
+  if (cityMesh) addCopies(scene, cityMesh);
   if (B.water || B.lava) {
     // 32 x 32 cells, not one quad: depth across two huge triangles (15 km, mostly off screen) is imprecise, and the
     // shoreline shimmered when turning (reported on the islands map). Measured with 23 small turns: pixels that kept
@@ -298,6 +420,50 @@ export function buildTerrain(scene) {
   return terrainMesh;
 }
 
+/* ---------- Wrap-around: the neighbouring copies of the map ----------
+   The ground, the buildings and the trees are drawn again one map width over in every direction, sharing the same
+   geometry (and the trees' instance matrices, so a tree knocked over falls in every copy). updateWorldView moves the
+   9 tiles under the camera each frame and shows only the ones within sight (fog), so in the middle of the map nothing
+   extra is drawn. Nothing is copied on a map that doesn't wrap. */
+let copies = [];                          // { mesh, of, dx, dz }
+function addCopies(scene, mesh) {
+  if (!MAP.wrap) return;
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+    if (!dx && !dz) continue;
+    let c;
+    if (mesh.isInstancedMesh) {
+      c = new THREE.InstancedMesh(mesh.geometry, mesh.material, mesh.count);
+      c.instanceMatrix = mesh.instanceMatrix;
+      if (mesh.instanceColor) c.instanceColor = mesh.instanceColor;
+      c.count = mesh.count;
+      c.frustumCulled = false;            // (its bounding sphere would be worked out once, before trees fall: cull by tile below)
+    } else c = new THREE.Mesh(mesh.geometry, mesh.material);
+    c.matrixAutoUpdate = true;
+    copies.push({ mesh: c, of: mesh, dx, dz });
+    scene.add(c);
+  }
+}
+// (for the tests: how many neighbouring copies are drawn right now)
+export const shownCopies = () => copies.filter(c => c.mesh.visible).length;
+// call every frame before drawing (main.js render)
+export function updateWorldView(camera) {
+  if (!MAP.wrap || !terrainMesh) return;
+  const S = CFG.world.size, cx = camera.position.x, cz = camera.position.z;
+  const tx = Math.round(cx / S), tz = Math.round(cz / S);
+  const far = (CFG.world.fogFar || 4200) + 600;
+  // the tile under the camera holds the real meshes
+  for (const m of [terrainMesh, cityMesh, ...treeMeshes]) if (m) m.position.set(tx * S, 0, tz * S);
+  for (const c of copies) {
+    const ox = (tx + c.dx) * S, oz = (tz + c.dz) * S;
+    c.mesh.position.set(ox, 0, oz);
+    if (c.of.isInstancedMesh) c.mesh.count = c.of.count;
+    // the nearest point of that tile: farther than you can see = not drawn
+    const nx = Math.max(ox - S / 2, Math.min(ox + S / 2, cx)), nz = Math.max(oz - S / 2, Math.min(oz + S / 2, cz));
+    c.mesh.visible = Math.hypot(nx - cx, nz - cz) < far;
+  }
+  if (waterMesh) { waterMesh.position.x = Math.round(cx / 500) * 500; waterMesh.position.z = Math.round(cz / 500) * 500; }
+}
+
 const disposeMesh = (scene, m) => {
   if (!m) return;
   scene.remove(m);
@@ -307,8 +473,10 @@ const disposeMesh = (scene, m) => {
 
 // Switch to another map: rebuild the ground, the water and the trees (nothing happens if it is already loaded)
 export function setMap(scene, map) {
-  const next = { biome: BIOMES[map.biome] ? map.biome : 'forest', seed: map.seed | 0 };
-  if (terrainMesh && next.biome === MAP.biome && next.seed === MAP.seed) return false;
+  const next = { biome: BIOMES[map.biome] ? map.biome : 'forest', seed: map.seed | 0, wrap: !!map.wrap };
+  if (terrainMesh && next.biome === MAP.biome && next.seed === MAP.seed && next.wrap === MAP.wrap) return false;
+  for (const c of copies) scene.remove(c.mesh);
+  copies = [];
   disposeMesh(scene, terrainMesh); terrainMesh = null;
   disposeMesh(scene, waterMesh); waterMesh = null;
   for (const m of treeMeshes) disposeMesh(scene, m);
@@ -316,6 +484,7 @@ export function setMap(scene, map) {
   disposeMesh(scene, cityMesh); cityMesh = null;
   MAP = next;
   [OX, OZ] = seedOffset(next.seed);
+  WOX = next.seed ? Math.floor(OX / 7) : 0; WOZ = next.seed ? Math.floor(OZ / 7) : 0;   // (whole cells: wrapGroundAt)
   CONES = next.biome === 'volcano' ? volcanoes(next.seed) : [];
   spawnAlt = null;
   buildTerrain(scene);
@@ -465,7 +634,7 @@ export function buildTrees(scene) {
   const treeCount = Math.round((MAP.biome === 'forest' ? CFG.world.treeCount : B.trees.count) * (size / 6000) ** 2);
   const ok = TREE_OK[MAP.biome];
   const rand = rng(MAP.seed * 7919 + BIOME_KEYS.indexOf(MAP.biome));
-  const half = size / 2 - 60;
+  const half = MAP.wrap ? size / 2 : size / 2 - 60;      // (a wrap-around map has no edge to keep clear of)
 
   treeKind = treeKindOf(MAP.biome);
   const K = TREE_KINDS[treeKind];
@@ -473,8 +642,8 @@ export function buildTrees(scene) {
     new THREE.MeshLambertMaterial({ color: part.color === 'trunk' ? B.trees.trunk : part.color === 'leaf' ? B.trees.leaf : part.color }), treeCount));
   // city: poles along the streets (the gaps at the block edges, x or z = k * block), not dotted about the parks
   const street = () => {
-    const k = Math.round((rand() * 2 - 1) * half / CITY.block), side = rand() < 0.5 ? -1 : 1;
-    const along = (rand() * 2 - 1) * half, edge = k * CITY.block + side * (CITY.street / 2 - 7);
+    const B = cityBlock(), k = Math.round((rand() * 2 - 1) * half / B), side = rand() < 0.5 ? -1 : 1;
+    const along = (rand() * 2 - 1) * half, edge = k * B + side * (CITY.street / 2 - 7);
     return rand() < 0.5 ? [edge, along] : [along, edge];
   };
 
@@ -484,6 +653,7 @@ export function buildTrees(scene) {
     let x, z;
     if (treeKind === 'pole') [x, z] = street();
     else { x = (rand() * 2 - 1) * half; z = (rand() * 2 - 1) * half; }
+    if (MAP.wrap) { x = wrapCoord(x); z = wrapCoord(z); }
     const h = groundAt(x, z);
     if (!ok(h) || isBuilding(x, z)) continue;
     if (treeKind !== 'pole' && MAP.biome === 'city' && isBuilding(x + 20, z) + isBuilding(x - 20, z) + isBuilding(x, z + 20) + isBuilding(x, z - 20)) continue;
@@ -496,7 +666,7 @@ export function buildTrees(scene) {
     addTreeToGrid(t);
     placed++;
   }
-  for (const m of treeMeshes) { m.count = placed; scene.add(m); }
+  for (const m of treeMeshes) { m.count = placed; scene.add(m); addCopies(scene, m); }
   treesChanged();
   return { kind: treeKind, meshes: treeMeshes, count: placed };
 }
@@ -506,6 +676,19 @@ export function getTrees() { return allTrees; }
 // only check the tree's own cell and its neighbors, so a query costs constant time no matter how many trees exist.
 // returns the tree that was hit (null if none); knocked-over trees no longer collide.
 export function hitsTree(x, y, z, r) {
+  if (MAP.wrap) {
+    // the trees live in the map square: look there, and across the seam when close to it (a tree just over the
+    // edge is in the grid at the far side)
+    const S = CFG.world.size, wx = wrapCoord(x), wz = wrapCoord(z), m = CELL + 40;
+    const xs = [wx], zs = [wz];
+    if (wx > S / 2 - m) xs.push(wx - S); else if (wx < -S / 2 + m) xs.push(wx + S);
+    if (wz > S / 2 - m) zs.push(wz - S); else if (wz < -S / 2 + m) zs.push(wz + S);
+    for (const qx of xs) for (const qz of zs) { const t = treeNear(qx, y, qz, r); if (t) return t; }
+    return null;
+  }
+  return treeNear(x, y, z, r);
+}
+function treeNear(x, y, z, r) {
   const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
   for (let i = -1; i <= 1; i++) {
     for (let j = -1; j <= 1; j++) {

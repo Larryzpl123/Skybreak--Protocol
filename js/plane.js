@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { CFG } from './config.js';
-import { heightAt, hitsTree, knockTree, spawnAltitude, isBuilding } from './terrain.js';
+import { heightAt, hitsTree, knockTree, spawnAltitude, isBuilding, mapWraps } from './terrain.js';
 
 /* ---------- Build a plane out of basic shapes ---------- */
 export function buildPlaneMesh(color = 0x9fd2ff, accent = 0x2b6cb0) {
@@ -154,7 +154,10 @@ export class Plane {
 
     // --- angular rate input ---
     // harder to turn at low speed (a small low-speed penalty, but no stall)
-    const agility = (0.65 + 0.35 * Math.min(1, this.speed / P.speedMax)) * boost;
+    let agility = (0.65 + 0.35 * Math.min(1, this.speed / P.speedMax)) * boost;
+    // thin air near its ceiling: the controls go soft (up to CFG.atmosphere.thinFeel less turn at the ceiling)
+    const ceil = Math.min(P.ceiling || CFG.world.ceiling, CFG.world.ceiling), band = CFG.world.ceilingSoft;
+    if (this.pos.y > ceil - band) agility *= 1 - CFG.atmosphere.thinFeel * Math.min(1, (this.pos.y - (ceil - band)) / band);
 
     // keys give true/false, the touch stick and tilt give 0..1 (a half push is a gentler turn)
     const amt = v => (v === true ? 1 : Math.max(0, Math.min(1, +v || 0)));
@@ -223,15 +226,17 @@ export class Plane {
     const fwd = this.forward();
     this.pos.addScaledVector(fwd, this.speed * dt);
 
-    // --- world boundary: soft push back ---
+    // --- world boundary: soft push back (a wrap-around map has none: fly off one side, come back in at the other) ---
     const half = CFG.world.size / 2 - 120;
-    for (const ax of ['x', 'z']) {
+    if (!mapWraps()) for (const ax of ['x', 'z']) {
       if (this.pos[ax] > half) this.pos[ax] = half;
       if (this.pos[ax] < -half) this.pos[ax] = -half;
     }
-    // ceiling: climbing gets weaker over the last ceilingSoft, then it stops (it used to stop dead at 1500)
-    const W = CFG.world, soft = W.ceiling - W.ceilingSoft;
+    // ceiling: this plane's own (the thin air, spec.js ceilingOf): climbing gets weaker over the last ceilingSoft, then
+    // it stops; above it (it can't climb there, but a teleport or a respawn could put it there) it sinks back down
+    const W = CFG.world, top = Math.min(P.ceiling || W.ceiling, W.ceiling), soft = top - W.ceilingSoft;
     if (this.pos.y > soft && fwd.y > 0) this.pos.y -= fwd.y * this.speed * dt * Math.min(1, (this.pos.y - soft) / W.ceilingSoft);
+    if (this.pos.y > top) this.pos.y = Math.max(top, this.pos.y - 60 * dt);
     if (this.pos.y > W.ceiling) this.pos.y = W.ceiling;
 
     // --- ground: fatal ---

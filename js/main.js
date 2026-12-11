@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { CFG } from './config.js';
-import { heightAt, updateTrees, restoreTrees, setMap, BIOMES, getTrees } from './terrain.js';
+import { heightAt, updateTrees, restoreTrees, setMap, BIOMES, getTrees, updateWorldView } from './terrain.js';
 import { Weather, WEATHER, sunOf, hemiOf } from './weather.js';
 import { TRAINING_MAP, mapLabel } from './maps.js';
 import { Plane } from './plane.js';
@@ -922,6 +922,8 @@ function update(dt) {
   if (ladder.active) { updateLadder(dt); return; }
   if (coop.active && coop.versus) { updateVersus(dt); return; }
   if (coop.active && coop.isGuest) { updateGuest(dt); return; }
+  // Focus (solo): the whole world runs slower, your plane included; in co-op only the enemies do (waves.js focusT)
+  if (!coop.active) { if (plane.focusT > 0) dt *= CFG.power.focusMul; waves.focusT = 0; }
   const input = readInput();
 
   const flying = flyPlane(dt, input);
@@ -1177,6 +1179,7 @@ function render(dt) {
   camera.updateProjectionMatrix();
 
   skyDome.update(dt, camera);
+  updateWorldView(camera);                      // wrap-around maps: the neighbouring copies of the ground under the camera
   if (Weather.shake > 0.25) shakeT = Math.max(shakeT, 0.08 * Weather.shake);   // the Gusts weather: a little camera shake
   renderer.render(scene, camera);
 }

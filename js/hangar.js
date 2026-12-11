@@ -1147,7 +1147,7 @@ export class Hangar {
     // stat rows (values filled in by refreshUI)
     this.statKeys = [
       ['weight', 'WEIGHT'], ['twr', 'THRUST / WEIGHT'], ['wl', 'WING LOADING'],
-      ['speed', 'TOP SPEED'], ['turn', 'TURN'], ['roll', 'ROLL'], ['accel', 'ACCELERATION'],
+      ['speed', 'TOP SPEED'], ['turn', 'TURN'], ['roll', 'ROLL'], ['accel', 'ACCELERATION'], ['ceil', 'CEILING'],
       ['hull', 'HULL'], ['guns', 'CANNONS'], ['xw', 'RAILGUN / BLADES'], ['msl', 'MISSILES'], ['size', 'HITBOX'], ['bal', 'BALANCE'],
       ['best', 'YOUR BEST'],
     ];
@@ -1238,6 +1238,8 @@ export class Hangar {
     E.turn.innerHTML = sp ? pct(sp.mul.turn) : pct(null);
     E.roll.innerHTML = sp ? pct(sp.mul.roll) : pct(null);
     E.accel.innerHTML = sp ? pct(sp.mul.accel) : pct(null);
+    // how high it can climb in the thin air (spec.js ceilingOf), next to the Stock Fighter's
+    E.ceil.innerHTML = sp && sp.ceiling ? `${sp.ceiling} m &nbsp;${pct(sp.ceiling / CFG.atmosphere.stockCeiling)}` : pct(null);
     E.hull.textContent = s.hp;
     // Show the real firepower multiplier instead of the cannon count, so whether another cannon is worth it is readable at a glance
     E.guns.innerHTML = s.cannons.length

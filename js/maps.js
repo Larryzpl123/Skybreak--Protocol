@@ -1,4 +1,4 @@
-// js/maps.js: which map a run is flown on. A map = { biome, seed, weather, daily, day }.
+// js/maps.js: which map a run is flown on. A map = { biome, seed, weather, daily, day, wrap }.
 // Ranked runs always use today's map (same for everyone, picked from the UTC date), so leaderboard scores compare
 // like with like. Every other choice in the hangar (random map, a specific map type) is for fun and never ranked.
 
@@ -23,6 +23,10 @@ export const CITY_FROM = '2026-10-07';
 // The volcano and the fjord join the daily maps from this day (with the new weather, weather.js NEW_WEATHER_FROM);
 // days before keep the maps they had
 export const NEW_MAPS_FROM = '2026-12-12';
+// From this day the daily maps wrap around (fly off one edge, come back in at the other; terrain.js wrapGroundAt). Their
+// ground is made by the repeating noise, so a day's map looks different from what the same seed gave before: days
+// before keep their bounded maps and the ground they were played on.
+export const WRAP_FROM = '2026-12-12';
 const typesOn = day => (day >= NEW_MAPS_FROM ? BIOME_KEYS : day >= CITY_FROM ? CITY_BIOME_KEYS : OLD_BIOME_KEYS);
 
 function firstRule(day) {
@@ -50,7 +54,7 @@ function newRule(day, prev1, prev2) {
   let weather = pickWeather(biome, r, day);
   // not the same weather as yesterday (a sandstorm in the canyon right after one in the desert), if this map type has another
   for (let k = 1; k < 8 && weather === prev1.weather; k++) weather = pickWeather(biome, (r + k * 0.37) % 1, day);
-  return { biome, seed, weather, daily: true, day };
+  return day >= WRAP_FROM ? { biome, seed, weather, daily: true, day, wrap: true } : { biome, seed, weather, daily: true, day };
 }
 
 // every day depends on the two before it, so days are worked out in order from NEW_RULE_FROM and remembered
@@ -70,10 +74,10 @@ export function mapForDay(day = dayString()) {
 
 export function randomMap(biome = null, rand = Math.random) {
   const b = biome && BIOMES[biome] ? biome : BIOME_KEYS[Math.floor(rand() * BIOME_KEYS.length)];
-  return { biome: b, seed: 1 + Math.floor(rand() * 99991), weather: pickWeather(b, rand()), daily: false, day: null };
+  return { biome: b, seed: 1 + Math.floor(rand() * 99991), weather: pickWeather(b, rand()), daily: false, day: null, wrap: true };
 }
 
-// training is always the original forest in clear weather
+// training is always the original forest in clear weather (bounded: the AI Test and the training fly here)
 export const TRAINING_MAP = { biome: 'forest', seed: 0, weather: 'clear', daily: false, day: null };
 
 export const mapLabel = m => `${BIOMES[m.biome].name} · ${WEATHER[m.weather].name}`;

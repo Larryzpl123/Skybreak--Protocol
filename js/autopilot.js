@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { interceptPoint, pickTarget, pickMissileTarget } from './weapons.js';
-import { heightAt } from './terrain.js';
+import { heightAt, mapWraps } from './terrain.js';
 
 const NONE = { pitchUp: 0, pitchDown: 0, rollLeft: 0, rollRight: 0, yawLeft: 0, yawRight: 0, throttleUp: 0, throttleDown: 0, fire: 0, missile: 0 };
 const _d = new THREE.Vector3(), _m = new THREE.Vector3(), _a = new THREE.Vector3(), _c = new THREE.Vector3();
@@ -56,9 +56,9 @@ export class Autopilot {
         // the quickest to reach (near, and ahead), but it sticks with the one it is after unless another is much quicker
         const cost = e => { const d = e.pos.distanceTo(p.pos); return d * (2 - _a.copy(e.pos).sub(p.pos).normalize().dot(fwd)); };
         let bc = Infinity;
-        // (enemies can sit past the map edge or above the ceiling, where only bullets reach them: skip those)
-        const half = CFG.world.size / 2 - 150, top = CFG.world.ceiling - 40;
-        const reachable = e => Math.abs(e.pos.x) < half && Math.abs(e.pos.z) < half && e.pos.y < top;
+        // (skip any that is somewhere it can't fly to; enemies.js keepInReach should make that never happen)
+        const half = CFG.world.size / 2 - 119, top = Math.min(p.P.ceiling || CFG.world.ceiling, CFG.world.ceiling) + 30;
+        const reachable = e => (mapWraps() || (Math.abs(e.pos.x) < half && Math.abs(e.pos.z) < half)) && e.pos.y < top;
         for (const e of alive) { if (!reachable(e)) continue; const c = cost(e); if (c < bc) { bc = c; tgt = e; } }
         if (this.target && this.target.alive && !this.target.home && reachable(this.target) && tgt !== this.target && cost(this.target) < bc / 0.7) tgt = this.target;
         // none in reach: head for the middle of the map, lower down (enemies that circle you follow you back in)

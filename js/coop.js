@@ -18,6 +18,8 @@ import { POWERUPS } from './powerups.js';
 import { computeStats } from './parts.js';
 import { specFromStats } from './spec.js';
 import { Versus, newMatchId } from './versus.js';
+import { localPos } from './terrain.js';   // (wrap-around maps: another game's positions, as the copy nearest to something here)
+const JUMP2 = () => (CFG.world.size / 2) ** 2;     // a target this far away: a copy across the map, jump there
 
 const SNAP_HZ = 15, STATE_HZ = 20;
 const r1 = v => Math.round(v * 10) / 10;           // numbers on the wire: 0.1 precision is plenty
@@ -27,8 +29,9 @@ const _v = new THREE.Vector3();
 // Another player's plane: a model that glides smoothly between network updates.
 // It also looks enough like a Plane (pos, alive, speed, forward(), P.radius) for enemies to chase it.
 export class RemotePlane {
-  constructor(scene, peer, name, parts) {
+  constructor(scene, peer, name, parts, near = null) {
     this.scene = scene; this.peer = peer; this.name = name || 'Pilot';
+    this.near = near;                                // () => my plane's position (wrap-around maps, localPos)
     this.pos = new THREE.Vector3(0, 340, 0); this.target = this.pos.clone(); this.vel = new THREE.Vector3();
     this.quat = new THREE.Quaternion(); this.qTarget = new THREE.Quaternion();
     this.alive = true; this.hp = 1; this.maxHp = 1; this.speed = 170; this.P = { radius: CFG.plane.radius };
@@ -51,7 +54,8 @@ export class RemotePlane {
   up(out = new THREE.Vector3()) { return out.set(0, 1, 0).applyQuaternion(this.quat); }
   apply(s) {                                       // s = [x, y, z, qx, qy, qz, qw, vx, vy, vz, alive, hp, maxHp]
     this.stale = 0;
-    this.target.set(s[0], s[1], s[2]);
+    this.target.copy(localPos(s, this.near && this.near()));
+    if (this.target.distanceToSquared(this.pos) > JUMP2()) this.pos.copy(this.target);   // (the other copy across a wrap-around map)
     this.qTarget.set(s[3], s[4], s[5], s[6]);
     this.vel.set(s[7], s[8], s[9]);
     this.speed = this.vel.length();
@@ -172,7 +176,7 @@ export class Coop {
     this.mode = mode === 'versus' ? 'versus' : 'team';
     this.clearWorld();
     const myPeer = this.isHost ? 'h' : this.g.net.me.peer;
-    for (const p of players) if (p.peer !== myPeer) this.remotes.set(p.peer, new RemotePlane(this.g.scene, p.peer, p.name, p.parts));
+    for (const p of players) if (p.peer !== myPeer) this.remotes.set(p.peer, new RemotePlane(this.g.scene, p.peer, p.name, p.parts, () => this.g.plane.pos));
     this.started = true;
     this.score = 0; this.wave = 0;
     const W = this.g.waves, Wx = this.g.Weather;
@@ -260,7 +264,7 @@ export class Coop {
         return;
       case 'st': { const r = this.remotes.get(from); if (r) r.apply(m.s); return; }
       case 'sh':
-        if (this.isHost) for (const b of m.b || []) g.weapons.addRemoteBullet(b[0], b[1], b[2], b[3] || 0, Math.min(b[4] || 0, CFG.rail.speed));
+        if (this.isHost) { const r = this.remotes.get(from); for (const b of m.b || []) { const q = localPos(b[0], r && r.pos); g.weapons.addRemoteBullet([q.x, q.y, q.z], b[1], b[2], b[3] || 0, Math.min(b[4] || 0, CFG.rail.speed)); } }
         return;
       case 'ms': {
         if (!this.isHost) return;
@@ -302,8 +306,8 @@ export class Coop {
         return;
       case 'start': this.begin(m.map, m.players, m.mode, m.vs); return;
       case 'snap': this.applySnap(m); return;
-      case 'es': g.weapons.fireEnemy(new THREE.Vector3(...m.p), new THREE.Vector3(...m.d), m.s, m.g); return;
-      case 'bolt': g.Weather.addBolt(new THREE.Vector3(...m.p), m.a); return;
+      case 'es': g.weapons.fireEnemy(localPos(m.p, g.plane.pos), new THREE.Vector3(...m.d), m.s, m.g); return;
+      case 'bolt': g.Weather.addBolt(localPos(m.p, g.plane.pos), m.a); return;
       case 'msg': g.hud.message(m.text, m.secs || 2, m.sub || ''); return;
       case 'wave': this.onWave(m); return;
       case 'got': {
@@ -314,7 +318,7 @@ export class Coop {
         return;
       }
       case 'emp': {                                        // clear the enemy bullets near that EMP in my copy too
-        const p = new THREE.Vector3(...m.p), r2 = CFG.power.empClearRadius ** 2, w = g.weapons;
+        const p = localPos(m.p, g.plane.pos), r2 = CFG.power.empClearRadius ** 2, w = g.weapons;
         for (let i = w.enemyShots.length - 1; i >= 0; i--) if (w.enemyShots[i].pos.distanceToSquared(p) < r2) { w.scene.remove(w.enemyShots[i].mesh); w.enemyShots.splice(i, 1); }
         g.fx.pulse(p);
         return;
@@ -496,12 +500,14 @@ export class Coop {
       const [id, type, x, y, z, qx, qy, qz, qw, vx, vy, vz, hp, maxHp, sh, atk] = s;
       seen.add(id);
       let e = this.ghosts.get(id);
+      const at = localPos([x, y, z], g.plane.pos);
       if (!e) {
-        e = new Enemy(g.scene, type, new THREE.Vector3(x, y, z));
+        e = new Enemy(g.scene, type, at);
         e.id = id; e.target = e.pos.clone(); e.qTarget = new THREE.Quaternion(qx, qy, qz, qw); e.quat.copy(e.qTarget);
         this.ghosts.set(id, e);
       }
-      e.target.set(x, y, z); e.qTarget.set(qx, qy, qz, qw); e.vel.set(vx, vy, vz);
+      e.target.copy(at);
+      if (e.target.distanceToSquared(e.pos) > JUMP2()) e.pos.copy(e.target); e.qTarget.set(qx, qy, qz, qw); e.vel.set(vx, vy, vz);
       e.hp = hp; e.maxHp = maxHp; e.shielded = !!sh; e.canAttack = !!atk; e.alive = true;
     }
     for (const [id, e] of this.ghosts) if (!seen.has(id)) { e.alive = false; e.remove(); this.ghosts.delete(id); }
@@ -516,7 +522,7 @@ export class Coop {
         d = { id, type, pos: new THREE.Vector3(), mesh };
         this.dropViews.set(id, d);
       }
-      d.pos.set(x, y, z);
+      d.pos.copy(localPos([x, y, z], g.plane.pos));
     }
     for (const [id, d] of this.dropViews) if (!dseen.has(id)) { g.scene.remove(d.mesh); this.dropViews.delete(id); this.pendingPick.delete(id); }
     // other players (the host and other guests; not me)

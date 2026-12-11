@@ -25,7 +25,7 @@ import { setRand } from './rand.js';
 
 export const GRADES = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 // bump when the test changes (pilot, rules, grades), so old saved grades are not shown as current
-export const TEST_VERSION = 8;            // 8: blades reworked (long edge, wave-scaled, they cut in duels), railgun 0.9 s and piercing, its duel damage fixed (2026-12-10); 5: missiles rebalanced (reload, bosses, versus damage); 6: the Ace starts slower; 7: Focus and Piercing drops (2026-12-10)
+export const TEST_VERSION = 10;           // 10: the thin air (every plane and enemy type has its own ceiling), Focus slows time itself, late waves 12 enemies / 4 attackers at most; 9: enemies stay inside the edge; 8: blades reworked (long edge, wave-scaled, they cut in duels), railgun 0.9 s and piercing, its duel damage fixed (2026-12-10); 5: missiles rebalanced (reload, bosses, versus damage); 6: the Ace starts slower; 7: Focus and Piercing drops (2026-12-10)
                                           // 4: own random source (three.js was eating into the seeded one); past
                                           //    wave 32 each wave adds a minute to the 15
                                           // 3: parts in a fixed order (the grade depended on their order); the forest
@@ -44,7 +44,10 @@ export function planeKey(parts) {
 // What a grade needs (the lowest value for D, C, B, ...), set from the sample planes (test/planetest.mjs prints them):
 // the stock fighter is about a B / C, the best sample planes a B or A, the strongest player designs S and up.
 export const GRADE_AT = {
-  wave: [5, 9, 13, 17, 22, 27, 33],          // average wave reached (in the browser: stock fighter 15.7 = B, Gunship 18 = A, Truth 22.7 = S)
+  wave: [5, 9, 13, 17, 22, 27, 33],          // average wave reached (in the browser: stock fighter about 12 = C, Gunship about 15 = B, Truth S)
+                                             // (v9-10, 2026-12-10: enemies can't wait out of reach any more, which made the late waves
+                                             // harder; the waves were eased (CFG.wave maxCount, maxAttackersCap) until Truth, the best
+                                             // player design, was an S again, rather than moving these steps)
   duel: [0.1, 0.25, 0.45, 0.6, 0.75, 0.88, 0.97],   // share of duels won against the 10 sample planes, a draw = half (stock 41 % = C; SSS = beats them all)
 };
 export const gradeOf = (value, steps) => GRADES[steps.filter(s => value >= s).length];
@@ -142,10 +145,13 @@ function waveRun(scene, spec, rng) {
   const sim = { wave: 0, score: 0, t: 0 };
   const onEnemyHit = (e, d) => { if (e.hurt(d)) { sim.score += e.score; drops.spawn(e.pos.clone(), null, e.alwaysDrops); } };
   const onPlayerHit = d => plane.hurt(d);
+  const DT0 = 1 / 60;
   sim.step = n => {
     for (let i = 0; i < n; i++) {
       if (!plane.alive || timeUp(sim.t, waves.wave) || waves.wave > MAX_WAVE) return true;
-      sim.t += DT;
+      sim.t += DT0;                                    // (the clock: real time)
+      const DT = plane.focusT > 0 ? DT0 * CFG.power.focusMul : DT0;   // Focus: the whole world slows (like main.js)
+      waves.focusT = 0;
       const inp = pilot.update(DT, waves.enemies);
       plane.update(DT, inp);
       if (!plane.alive) return true;

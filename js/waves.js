@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { Enemy } from './enemies.js';
-import { heightAt } from './terrain.js';
+import { heightAt, mapWraps } from './terrain.js';
 import { POWERUPS, pickDropType } from './powerups.js';
 import { rand } from './rand.js';
 
@@ -226,8 +226,10 @@ export class Waves {
       plane.pos.z + Math.sin(a) * d
     );
     const half = CFG.world.size / 2 - 200;
-    p.x = Math.max(-half, Math.min(half, p.x));
-    p.z = Math.max(-half, Math.min(half, p.z));
+    if (!mapWraps()) {                                 // (a wrap-around map has no edge)
+      p.x = Math.max(-half, Math.min(half, p.x));
+      p.z = Math.max(-half, Math.min(half, p.z));
+    }
     p.y = Math.max(heightAt(p.x, p.z) + 180, plane.pos.y + (rand() - 0.3) * 200);
     const e = new Enemy(this.scene, type, p, hpScale);
     if (type === 'ace') e.speed = aceSpeed(this.wave);

@@ -10,8 +10,8 @@
 
 import * as THREE from 'three';
 import { CFG } from './config.js';
-import { spawnAltitude } from './terrain.js';
 import { bladeSegments, bladeTouch } from './weapons.js';
+import { spawnAltitude, localPos } from './terrain.js';
 
 const V = CFG.versus;
 const r1 = v => Math.round(v * 10) / 10;
@@ -322,7 +322,8 @@ export class Versus {
         relay();
         if (m.o === this.me || !Array.isArray(m.b)) return;
         // (the cap: a railgun slug is the hardest single shot there is)
-        for (const b of m.b.slice(0, 64)) g.weapons.addPvpShot(b[0], b[1], Math.min(b[2], b[3] ? CFG.rail.damage * V.railMul : CFG.gun.damage * 3), m.o, Math.min(b[3] || 0, CFG.rail.speed));
+        { const r = this.c.remotes.get(m.o);
+          for (const b of m.b.slice(0, 64)) { const q = localPos(b[0], r ? r.pos : g.plane.pos); g.weapons.addPvpShot([q.x, q.y, q.z], b[1], Math.min(b[2], b[3] ? CFG.rail.damage * V.railMul : CFG.gun.damage * 3), m.o, Math.min(b[3] || 0, CFG.rail.speed)); } }
         return;
       case 'vms': {
         relay();
@@ -330,7 +331,8 @@ export class Versus {
         const mine = m.tg === this.me;
         const target = mine ? g.plane : this.c.remotes.get(m.tg);
         if (!target) return;
-        g.weapons.addPvpMissile({ pos: new THREE.Vector3(...m.p), dir: new THREE.Vector3(...m.d), target, dmg: V.missileDamage, owner: m.o, mine, vid: m.id });
+        const owner = this.c.remotes.get(m.o);
+        g.weapons.addPvpMissile({ pos: localPos(m.p, owner ? owner.pos : g.plane.pos), dir: new THREE.Vector3(...m.d), target, dmg: V.missileDamage, owner: m.o, mine, vid: m.id });
         return;
       }
       case 'vmx': {                                     // that missile hit its target: remove my copy of it

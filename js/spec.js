@@ -53,6 +53,28 @@ export function reference() {
   return REF;
 }
 
+/* ---------- Ceiling: how high this build can climb in the thin air (CFG.atmosphere) ----------
+   What it can still do at height h, relative to sea level: lift (1/wing loading) x thrust/weight, both thinning with
+   the air; a propeller's push falls like the air, a jet's a little slower. The ceiling is where that drops to what the
+   Stock Fighter has at stockCeiling. Bigger wings, more thrust or jets instead of propellers: higher. */
+function airAt(h, k) { return Math.exp(-k * h / CFG.atmosphere.scale); }
+function climbPower(h, lift, twr, jetShare) {
+  const A = CFG.atmosphere;
+  return lift * twr * airAt(h, 1) * (jetShare * airAt(h, A.jetLoss) + (1 - jetShare) * airAt(h, 1));
+}
+let CEIL_REF = null;
+export function ceilingOf(s) {
+  const A = CFG.atmosphere, R = reference();
+  const js = st => st.engines.length ? st.engines.filter(e => e.type === 'jet').reduce((t, e) => t + e.thrust, 0) / st.engines.reduce((t, e) => t + e.thrust, 0) : 0;
+  if (CEIL_REF === null) CEIL_REF = climbPower(A.stockCeiling, 1, 1, js(R.stats));
+  const lift = R.wl / s.wingLoading, twr = s.twr / R.twr, j = js(s);
+  if (!(lift > 0) || !(twr > 0)) return A.min;
+  let lo = 0, hi = CFG.world.ceiling;
+  if (climbPower(hi, lift, twr, j) >= CEIL_REF) return CFG.world.ceiling;
+  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (climbPower(mid, lift, twr, j) >= CEIL_REF) lo = mid; else hi = mid; }
+  return Math.max(A.min, Math.round(lo));
+}
+
 /* ---------- Stability -> continuous attitude drift ----------
    Exactly zero inside the stable band (the stock plane is inside it). Outside the band it starts to drift,
    capped so the player can always correct it. */
@@ -106,6 +128,7 @@ export function specFromStats(s) {
 
   return {
     hp: s.hp,
+    ceiling: ceilingOf(s),
     speedMax, speedMin, speedBase,
     throttleAccel: B.throttleAccel * accelMul,
     pitchRate: B.pitchRate * turnMul,

@@ -14,7 +14,7 @@ export const POWERUPS = {
   shield:      { name: 'SHIELD',      color: 0x4da6ff, css: '#4da6ff', tip: 'absorbs damage' },
   emp:         { name: 'EMP',         color: 0xc77dff, css: '#c77dff', tip: 'wipes nearby bullets, hurts nearby enemies' },
   afterburner: { name: 'AFTERBURNER', color: 0xff5a5a, css: '#ff5a5a', tip: 'faster and more agile' },
-  focus:       { name: 'FOCUS',       color: 0x9ff0ff, css: '#9ff0ff', tip: 'enemies at half speed for a few seconds' },
+  focus:       { name: 'FOCUS',       color: 0x9ff0ff, css: '#9ff0ff', tip: 'time slows down: more time to aim and dodge' },
   wingman:     { name: 'WINGMAN',     color: 0x66ffcc, css: '#66ffcc', tip: 'a friendly plane fights with you' },
   piercing:    { name: 'PIERCING',    color: 0xff7ad9, css: '#ff7ad9', tip: 'bullets go through the first enemy they hit' },
 };

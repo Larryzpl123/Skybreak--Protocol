@@ -14,6 +14,8 @@ import { Enemy } from './enemies.js';
 import { interceptPoint } from './weapons.js';
 import { buildBlueprintMesh } from './partMesh.js';
 import { PRESETS } from './blueprint.js';
+import { computeStats } from './parts.js';
+import { specFromStats } from './spec.js';
 import { CITY_BIOME_KEYS, spawnAltitude } from './terrain.js';
 import { Weather } from './weather.js';
 
@@ -92,6 +94,7 @@ export class Duelist extends Enemy {
     const S = this.skill = aiSkill(level);
     const preset = PRESETS.find(p => p.name === S.plane) || PRESETS[0];
     this.mesh = buildBlueprintMesh(preset.parts).group;
+    this.ceiling = specFromStats(computeStats(preset.parts)).ceiling;   // as high as its plane can fly (the thin air)
     this.mesh.position.copy(this.pos);
     scene.add(this.mesh);
     this.type = 'duelist';

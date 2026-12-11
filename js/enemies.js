@@ -7,10 +7,23 @@ import * as THREE from 'three';
 import { CFG } from './config.js';
 import { buildPlaneMesh } from './plane.js';
 import { interceptPoint } from './weapons.js';
-import { heightAt } from './terrain.js';
+import { heightAt, mapWraps } from './terrain.js';
 import { Weather } from './weather.js';
 import { rand } from './rand.js';
 
+// Where enemies may be: no further out than REACH_HALF (the player is held 120 inside the edge, plane.js; enemies used
+// to drift past it, out of reach of anything but bullets), and no higher than their own ceiling (the thin air,
+// CFG.atmosphere: each type has its own, CFG.enemy.<type>.ceiling).
+const REACH_HALF = () => CFG.world.size / 2 - 120;
+export function keepInReach(pos, ceiling = CFG.world.ceiling) {
+  const h = REACH_HALF();
+  if (!mapWraps()) {                               // (a wrap-around map has no edge)
+    pos.x = Math.max(-h, Math.min(h, pos.x));
+    pos.z = Math.max(-h, Math.min(h, pos.z));
+  }
+  const top = Math.min(ceiling, CFG.world.ceiling);
+  if (pos.y > top) pos.y = top;
+}
 const _v = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 const _nose = new THREE.Vector3(0, 0, -1);
@@ -127,6 +140,7 @@ export class Enemy {
     this.canAttack = true;                       // assigned by waves.js every frame
     this.orbitDir = rand() < 0.5 ? 1 : -1; // orbit direction while idle
     this.shielded = false;                       // set by waves.js every frame (near a shield carrier)
+    this.ceiling = (CFG.enemy[type] && CFG.enemy[type].ceiling) || CFG.atmosphere.stockCeiling;   // the thin air (CFG.atmosphere)
 
     if (type === 'boss') {
       const B = CFG.enemy.boss;
@@ -212,7 +226,7 @@ export class Enemy {
     const tangent = new THREE.Vector3(-radial.z, 0, radial.x).multiplyScalar(this.orbitDir);
     const pull = (rlen - ring) / ring;       // positive = too far, move in; negative = too close, back off
     const desired = tangent.addScaledVector(radial, -pull * 1.2).normalize();
-    desired.y = (plane.pos.y + height - this.pos.y) * 0.004;
+    desired.y = (Math.min(plane.pos.y + height, this.ceiling) - this.pos.y) * 0.004;   // (no higher than its own ceiling)
     return desired;
   }
 
@@ -221,6 +235,14 @@ export class Enemy {
     // keep altitude so it doesn't fly straight into a mountain
     const gh = heightAt(this.pos.x, this.pos.z);
     if (this.pos.y - gh < 120) desired.y += 0.7;
+    // its own ceiling (the thin air), and inside the map edge (they used to circle past it, out of reach of anything
+    // but bullets; found 2026-12-10 when a blade plane chased one)
+    if (this.pos.y > this.ceiling - 40) desired.y = Math.min(desired.y, 0);
+    const half = REACH_HALF();
+    if (!mapWraps()) for (const ax of ['x', 'z']) {
+      const over = Math.abs(this.pos[ax]) - (half - 200);
+      if (over > 0) desired[ax] -= Math.sign(this.pos[ax]) * over * 0.01;
+    }
     desired.normalize();
 
     const fwd = _v.set(0, 0, -1).applyQuaternion(this.quat);
@@ -234,6 +256,7 @@ export class Enemy {
     // floor guard
     const g2 = heightAt(this.pos.x, this.pos.z);
     if (this.pos.y < g2 + 60) this.pos.y = g2 + 60;
+    keepInReach(this.pos, this.ceiling);
   }
 
   // one aimed shot with lead; accuracy 0..1 (1 = perfect lead)
@@ -393,6 +416,7 @@ export class Enemy {
     // altitude is controlled separately
     const wantY = Math.max(gh + 300, B.hoverHeight);
     this.pos.y += Math.sign(wantY - this.pos.y) * Math.min(Math.abs(wantY - this.pos.y), this.speed * dt);
+    keepInReach(this.pos, this.ceiling);  // (backing off from you at the map edge used to take it outside)
     this.mesh.rotation.y += 0.6 * dt;     // slow spin
 
     if (!plane.alive) return;
