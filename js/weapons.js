@@ -196,7 +196,8 @@ export class Weapons {
       const b = { mesh: this.railMesh(pos, fwd), pos, dir: fwd.clone(), life: R.life, dmg, rail: true, spd: R.speed };
       if (plane.pierceT > 0) b.pierce = 1;
       this.bullets.push(b);
-      this.shotsFired++;
+      // (not counted in shotsFired: accuracy is the cannon's. A railgun's few aimed slugs hit far more often, and the
+      // leaderboard holds runs over 50 % accuracy as a modified game: a real Longbow run was held for that, 2026-12-11)
     }
     if (this.onRail) this.onRail(plane, mounts); else if (this.onFire) this.onFire(plane, mounts);
   }
@@ -344,7 +345,7 @@ export class Weapons {
           const rr = e.radius + CFG.gun.radius + CFG.gun.hitPad;
           if ((from ? segDist2(from, b.pos, e.pos) : _v.copy(e.pos).sub(b.pos).lengthSq()) < rr * rr) {
             onEnemyHit(e, b.dmg, b.pos, b);              // (b: duels tell a railgun slug from a missile)
-            if (!b.remote && !b.ally && !b.passed) this.shotsHit++;   // (a piercing bullet counts once)
+            if (!b.remote && !b.ally && !b.passed && !b.rail) this.shotsHit++;   // (a piercing bullet counts once; railgun slugs not at all)
             // Piercing: through the first enemy, on to the next one (never the same enemy twice); solid ones (boss, bomber) stop it
             if (b.pierce > 0 && !e.solid) { b.pierce--; (b.passed || (b.passed = new Set())).add(e); continue; }
             if (b.rail && CFG.rail.pierce && !e.solid) { (b.passed || (b.passed = new Set())).add(e); continue; }   // a railgun slug goes on through

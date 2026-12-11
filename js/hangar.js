@@ -98,7 +98,7 @@ function pvpBoardHtml(res, myId) {
   let you = '<div class="rsYou">Play a rated Versus match (Multiplayer, 2 to 4 pilots) to get a rating. Everyone starts at 1000.</div>';
   if (me && me.games) you = `<div class="rsYou">You are <b>${pilot(me)}</b> · rating <b>${me.elo}</b> after ${me.games} match${me.games === 1 ? '' : 'es'}` +
     (me.rank ? ` · rank <b>#${me.rank}</b> of ${res.total}` : ' · lock in your callsign to be listed') + '</div>';
-  if (!res.rows.length) return you + '<div class="rsEmpty">No rated matches yet.</div>';
+  if (!res.rows.length && !(me && me.rank)) return you + '<div class="rsEmpty">No rated matches yet.</div>';
   let rows = placeMe(res.rows, me).map(r => pvpRow(r, r.id === myId)).join('');
   if (me && me.rank && me.rank > res.rows.length + 1) rows += `<tr class="rsGap"><td colspan="5">...</td></tr>` + pvpRow(me, true);
   return you + `<table class="rsTable"><thead><tr><th>#</th><th>Pilot</th><th>Rating</th><th>Matches</th><th>Wins</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -113,7 +113,7 @@ function creativeBoardHtml(res, myId) {
   let you = '<div class="rsYou">Just for fun: runs on today\'s map in a Creative plane (over the load budget of 120 or the build area). Load = how much the plane carried.</div>';
   if (me && me.score !== null) you = `<div class="rsYou">You are <b>${pilot(me)}</b> · best Creative run <b>${me.score}</b> with load ${me.load}` +
     (me.rank ? ` · rank <b>#${me.rank}</b> of ${res.total}` : ' · lock in your callsign to be listed') + '</div>';
-  if (!res.rows.length) return you + '<div class="rsEmpty">No Creative runs yet.</div>';
+  if (!res.rows.length && !(me && me.rank)) return you + '<div class="rsEmpty">No Creative runs yet.</div>';
   let rows = placeMe(res.rows, me).map(r => creativeRow(r, r.id === myId)).join('');
   if (me && me.rank && me.rank > res.rows.length + 1) rows += `<tr class="rsGap"><td colspan="7">...</td></tr>` + creativeRow(me, true);
   return you + `<table class="rsTable"><thead><tr><th>#</th><th>Pilot</th><th>Score</th><th>Wave</th><th>Load</th><th>Survived</th><th>Date</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -129,7 +129,7 @@ function ladderBoardHtml(res, myId) {
     (me.rank ? ` · rank <b>#${me.rank}</b> of ${res.total}` : ' · lock in your callsign to be listed') +
     (me.perDay ? ` · ${Math.min(me.today || 0, me.perDay)} of ${me.perDay} levels counted today` +
       (me.today >= me.perDay ? ' (more today are practice, not ranked, until 00:00 UTC)' : '') : '') + '</div>';
-  if (!res.rows.length) return you + '<div class="rsEmpty">Nobody has cleared a level yet.</div>';
+  if (!res.rows.length && !(me && me.rank)) return you + '<div class="rsEmpty">Nobody has cleared a level yet.</div>';
   let rows = placeMe(res.rows, me).map(r => ladderRow(r, r.id === myId)).join('');
   if (me && me.rank && me.rank > res.rows.length + 1) rows += `<tr class="rsGap"><td colspan="5">...</td></tr>` + ladderRow(me, true);
   return you + `<table class="rsTable"><thead><tr><th>#</th><th>Pilot</th><th>Level</th><th>Last level took</th><th>Date</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -159,7 +159,7 @@ export function boardHtml(res, myId) {
       (me.locked === 0 ? '<br><span class="rsU" style="margin:0">Reroll your callsign as often as you like, then lock it in. Once locked it never changes.</span>' : '') +
       '</div>';
   }
-  if (!res.rows.length) return you + `<div class="rsEmpty">Nobody on ${what} yet. Be the first!</div>`;
+  if (!res.rows.length && !(me && me.rank)) return you + `<div class="rsEmpty">Nobody on ${what} yet. Be the first!</div>`;   // (just me: placeMe puts me in)
   const withDay = r => (daily && res.day ? { ...r, day: res.day } : r);       // today's board: the map's day too
   let rows = placeMe(res.rows, me).map(r => boardRow(withDay(r), r.id === myId)).join('');
   if (me && me.rank && me.rank > res.rows.length + 1) rows += `<tr class="rsGap"><td colspan="7">...</td></tr>` + boardRow(withDay(me), true);
