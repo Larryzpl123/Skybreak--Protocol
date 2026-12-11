@@ -305,6 +305,12 @@ board.
 but its runs on today's map go on their own **Creative** tab, with the **load** the plane carried. No
 points-per-second limit there; the same checks otherwise.
 
+**Planes board:** the top 100 planes by their AI Test grades (see below): the Waves and Duels grades added up
+(F = 0 up to SSS = 7), then the wave reached, then the share of duels won. Each has a **Copy** button. The 16 sample
+planes are always on it. A plane of your own gets on once it is on the score boards (as your best run of a day,
+your all-time best, or your best on its By plane board) and has been AI tested, in either order. Each plane is listed
+once, under the first pilot to send it.
+
 Every ranked run asks the server for a take-off ticket when it starts and sends it with the score, so a run
 offline at take-off is not ranked (the death panel says so).
 
@@ -315,9 +321,9 @@ In the hangar, under FLIGHT DATA:
 - **AI test**: a computer pilot flies the plane you are building, with its real handling, guns, missiles and
   hull. It flies the normal waves, and duels against each of the original 10 sample planes (the same pilot flying
   both sides, versus rules). Two grades come out, from F to SSS: **Waves** and **Duels**. The stock fighter gets
-  about a **C** for Waves and a **B** for Duels. It takes a few seconds, always gives the same plane the same
-  grades, and is local only: nothing is sent and nothing is ranked. The 16 sample planes come with their grades
-  already filled in, so you can see them without running a test.
+  a **B** for Waves and a **C** for Duels. It takes a few seconds and always gives the same plane the same
+  grades. It runs in your browser; once the plane is on the score boards, its grades also go to the **Planes**
+  board. The 16 sample planes come with their grades already filled in, so you can see them without running a test.
 - **Design duel**: pick any two planes (this one, your saved planes, the sample planes, or a plane code) and they
   fight 20 duels, both flown by the same computer pilot, so the designs decide.
 
