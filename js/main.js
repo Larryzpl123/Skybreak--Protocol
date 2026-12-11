@@ -385,6 +385,7 @@ function submitToLeaderboard(el) {
     if (r.error) { el.textContent = r.error === 'offline' ? 'Leaderboard offline' : `Leaderboard: ${r.error}`; return r; }
     // into the top 3 with several warning signs at once (say, a huge jump scored at a superhuman rate): kept off the board
     if (r.held) { el.textContent = 'This run looked too good to be true, so it was kept off the board. If it was real, ask the admin.'; return r; }
+    hangar.sendGrade(flightParts);     // a tested plane now on the boards -> the Planes board too
     hangar.ranks = { all: { rank: r.rank, total: r.total }, daily: r.daily ? { rank: r.daily.rank, total: r.daily.total } : null };
     if (r.rank === null) {             // not locked in yet: the run is kept and appears once the callsign is locked
       el.textContent = 'Run saved. Lock in your callsign in the hangar to appear on the leaderboard';

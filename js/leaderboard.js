@@ -101,12 +101,21 @@ export const Leaderboard = {
     return r.ticket || null;
   },
 
-  // board 'daily' (today's map, default), 'week', 'month', 'year', 'all', 'pvp' (versus Elo), 'creative' or 'ladder' (AI Ladder) -> { board, day, rows, total, me } or { error }
+  // a plane's AI Test result -> the Planes board (only planes this pilot has flown on the boards count; the server
+  // works the grades out from the numbers). Never registers: a browser with no pilot yet sends nothing.
+  async gradePlane({ parts, v, wave, share }) {
+    const me = this.me();
+    if (!this.enabled() || !me || typeof parts !== 'string') return { error: 'disabled' };
+    return this.call('/plane/grade', { id: me.id, token: me.token, parts, v, wave, share });
+  },
+
+  // board 'daily' (today's map, default), 'week', 'month', 'year', 'all', 'pvp' (versus Elo), 'creative', 'ladder' (AI Ladder)
+  // or 'designs' (the Planes board: AI Test grades) -> { board, day, rows, total, me } or { error }
   // plane: for board 'plane', a sample plane's name or 'Custom'
   async top(board = 'daily', plane = 'Custom') {
     if (!this.enabled()) return { error: 'disabled' };
     const me = this.me();
-    const b = ['all', 'pvp', 'week', 'month', 'year', 'ladder', 'creative', 'plane'].includes(board) ? board : 'daily';
+    const b = ['all', 'pvp', 'week', 'month', 'year', 'ladder', 'creative', 'plane', 'designs'].includes(board) ? board : 'daily';
     return this.call(`/top?board=${b}` + (b === 'plane' ? `&plane=${encodeURIComponent(plane)}` : '') + (me ? `&id=${me.id}` : ''));
   },
 

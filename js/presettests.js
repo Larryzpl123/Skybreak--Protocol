@@ -7,7 +7,7 @@
 // up, these are ignored (the samples show "-" again) until they are made again; test/feedback.mjs fails until then.
 
 export const PRESET_TESTS = {
-  v: 10,
+  v: 11,
   tests: {
     'a10fc9fa': { wave: 13, waveGrade: 'B', share: 0.4, duelGrade: 'C' },   // Stock Fighter
     '1e73fcba': { wave: 6.7, waveGrade: 'D', share: 0.35, duelGrade: 'C' },   // Interceptor
@@ -20,10 +20,10 @@ export const PRESET_TESTS = {
     'bf4764ea': { wave: 13.3, waveGrade: 'B', share: 0.463, duelGrade: 'B' },   // Long-Wing Scout
     'fcd9c4d3': { wave: 12, waveGrade: 'C', share: 0.338, duelGrade: 'C' },   // Delta Dart
     'a96391fc': { wave: 11, waveGrade: 'C', share: 0.675, duelGrade: 'A' },   // Railhawk
-    'fea93ca2': { wave: 12, waveGrade: 'C', share: 0.4, duelGrade: 'C' },   // Razorback
+    'fea93ca2': { wave: 13.3, waveGrade: 'B', share: 0.5, duelGrade: 'B' },   // Razorback
     'fcf5ecbe': { wave: 12.7, waveGrade: 'C', share: 0.15, duelGrade: 'D' },   // Aerobat
-    '52a950d5': { wave: 12, waveGrade: 'C', share: 0.575, duelGrade: 'B' },   // Lancer
+    '52a950d5': { wave: 14.7, waveGrade: 'B', share: 0.575, duelGrade: 'B' },   // Lancer
     'd3d68f34': { wave: 10, waveGrade: 'C', share: 0.225, duelGrade: 'D' },   // Longbow
-    'ffbecb70': { wave: 11.3, waveGrade: 'C', share: 0.425, duelGrade: 'C' },   // Swordfish
+    'ffbecb70': { wave: 12.7, waveGrade: 'C', share: 0.425, duelGrade: 'C' },   // Swordfish
   },
 };

@@ -4,7 +4,7 @@
 // This file only handles visuals and input and makes no numeric decisions, so there is one source of truth for the rules.
 
 import { View } from './view.js';
-import { planeLink, planeToCode, codeToPlane, partsTextToCode } from './share.js';
+import { planeLink, planeToCode, codeToPlane, partsTextToCode, partsToText } from './share.js';
 import { aiPrompt } from './aiprompt.js';
 import * as THREE from 'three';
 import { CELL, PARTS, PLACEABLE, computeStats, validate, connectedSet, cellKey, CREATIVE_MAX_PARTS } from './parts.js';
@@ -19,7 +19,7 @@ import { Sound } from './sound.js';
 import { Leaderboard } from './leaderboard.js';
 import { BIOMES, BIOME_KEYS } from './terrain.js';
 import { mapForDay, randomMap, mapLabel, dayString } from './maps.js';
-import { testPlane, duelSeries, sliced, mulberry32, planeKey, TEST_VERSION } from './planetest.js';
+import { testPlane, duelSeries, sliced, mulberry32, planeKey, TEST_VERSION, GRADES } from './planetest.js';
 import { PRESET_TESTS } from './presettests.js';
 import { Music } from './music.js';
 
@@ -135,6 +135,40 @@ function ladderBoardHtml(res, myId) {
   return you + `<table class="rsTable"><thead><tr><th>#</th><th>Pilot</th><th>Level</th><th>Last level took</th><th>Date</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+// The Planes board: planes ranked by their AI Test grades, Waves grade + Duels grade (F = 0 ... SSS = 7), then the
+// wave and the duel share. The server sends the planes pilots flew on the boards (and tested); the sample planes are
+// added here with the grades the game ships with (presettests.js), as long as those match the server's test version.
+const sortedParts = text => text.split(';').sort().join(';');
+const gradePts = g => Math.max(0, GRADES.indexOf(g));
+export function designRows(res) {
+  const out = new Map();
+  if (PRESET_TESTS.v === res.v) {
+    for (const p of PRESETS) {
+      const t = PRESET_TESTS.tests[planeKey(p.parts)];
+      if (t) out.set(sortedParts(partsToText(p.parts)), { sample: p.name, parts: partsToText(p.parts), wave: t.wave, share: t.share,
+        waveGrade: t.waveGrade, duelGrade: t.duelGrade, points: gradePts(t.waveGrade) + gradePts(t.duelGrade), at: 0 });
+    }
+  }
+  for (const r of [...(res.rows || []), ...(res.mine || [])]) {
+    const k = sortedParts(r.parts);
+    if (!out.has(k)) out.set(k, r);                          // (a sample plane flown by someone stays the sample)
+  }
+  return [...out.values()].sort((a, b) => b.points - a.points || b.wave - a.wave || b.share - a.share || a.at - b.at)
+    .slice(0, 100).map((r, i) => ({ ...r, rank: i + 1 }));
+}
+const gradeCell = (g, n) => `<span class="${g === 'S' || g === 'SS' || g === 'SSS' ? 'grade g-top' : g === 'A' || g === 'B' ? 'grade g-good' : 'grade g-low'}">${esc(g)}</span> <span class="rsP">${n}</span>`;
+const designRow = (r, i, mine) => `<tr${mine ? ' class="rsMe"' : ''}><td class="rsN">${r.rank}</td>
+  <td class="rsPlane">${r.sample ? `${esc(r.sample)} <span class="rsP">sample</span>` : `${pilot(r)}'s plane`} <button class="rsCopy" data-i="${i}" title="Load this plane into your hangar">Copy</button></td>
+  <td>${gradeCell(r.waveGrade, `wave ${r.wave}`)}</td><td>${gradeCell(r.duelGrade, `${Math.round(r.share * 100)}%`)}</td></tr>`;
+function designsBoardHtml(res, myId) {
+  const rows = designRows(res);
+  const mineAt = rows.find(r => !r.sample && r.id === myId);
+  const you = `<div class="rsYou">The best planes by their AI Test grades (Waves + Duels). To put yours here: fly it on today's map until it is on the board, and AI test it in the hangar (either order).` +
+    (mineAt ? ` Your best plane is <b>#${mineAt.rank}</b>.` : '') + '</div>';
+  if (!rows.length) return you + '<div class="rsEmpty">No planes yet.</div>';
+  return you + `<table class="rsTable"><thead><tr><th>#</th><th>Plane</th><th>Waves</th><th>Duels</th></tr></thead><tbody>${rows.map((r, i) => designRow(r, i, !r.sample && r.id === myId)).join('')}</tbody></table>`;
+}
+
 // res = the /top response, myId = this browser's player id (or null)
 export function boardHtml(res, myId) {
   if (!res || res.error) {
@@ -143,6 +177,7 @@ export function boardHtml(res, myId) {
   if (res.board === 'pvp') return pvpBoardHtml(res, myId);
   if (res.board === 'ladder') return ladderBoardHtml(res, myId);
   if (res.board === 'creative') return creativeBoardHtml(res, myId);
+  if (res.board === 'designs') return designsBoardHtml(res, myId);
 
   const me = res.me;
   const daily = res.board === 'daily';
@@ -487,7 +522,7 @@ export class Hangar {
     if (this.onTest) this.onTest(cloneBP(this.bp));
   }
 
-  /* ---------- AI Test and Design Duel (planetest.js, duel.js): local only, nothing is sent or ranked ---------- */
+  /* ---------- AI Test and Design Duel (planetest.js, duel.js): run here; an AI Test result of a plane flown on the boards goes to the Planes board ---------- */
   // the grades of the plane in the hangar, if it was tested (by layout: the same parts = the same grades)
   refreshAiTest() {
     const key = planeKey(this.bp.parts);
@@ -505,7 +540,7 @@ export class Hangar {
     btn.textContent = cur ? 'Tested' : 'AI test';
     // The explanation lives in tooltips (and appears under the grades when you click them), so the panel stays short
     // and the rest of it (the leaderboard) is not pushed out of sight.
-    const about = 'The computer pilot flies it: waves, and duels against the 10 sample planes. A few seconds, local only.';
+    const about = 'The computer pilot flies it: waves, and duels against the sample planes. A few seconds. Once the plane has flown on the boards, its grades go on the Planes board.';
     const detail = cur ? `Waves: reaches wave ${cur.wave} on average · Duels: wins ${Math.round(cur.share * 100)}% of its duels against the 10 sample planes` : about;
     btn.title = about;
     this.$('hgAiGrades').title = detail + ' (click to show or hide)';
@@ -523,6 +558,7 @@ export class Hangar {
     try {
       const r = await testPlane(parts, { onProgress: f => { btn.textContent = `Testing ${Math.round(f * 100)}%`; this.$('hgAiNote').textContent = 'The computer pilot is flying it...'; } });
       Save.setPlaneTest(key, { v: TEST_VERSION, wave: r.waves.wave, waveGrade: r.waves.grade, share: r.duel.share, duelGrade: r.duel.grade, at: Date.now() });
+      this.sendGrade(parts);
     } finally {
       this.testing = null;
       this.refreshAiTest();
@@ -827,6 +863,7 @@ export class Hangar {
     this.$('hgBoardLadder').classList.toggle('on', tab === 'ladder');
     this.$('hgBoardCreative').classList.toggle('on', tab === 'creative');
     this.$('hgBoardPlane').classList.toggle('on', tab === 'plane');
+    this.$('hgBoardDesigns').classList.toggle('on', tab === 'designs');
     // by plane: a choice of the 10 sample planes and Custom; first time, the plane in the hangar
     const sel = this.$('hgBoardPlaneSel');
     if (!sel.children.length) {
@@ -851,8 +888,28 @@ export class Hangar {
     if (me && res && res.me && res.me.callsign) Save.setLeaderboard({ ...me, callsign: res.me.callsign, locked: res.me.locked === 1 });
     this.refreshLockButtons();
     this.$('hgBoardView').innerHTML = boardHtml(res, me ? me.id : null);
+    this.designList = res && !res.error && res.board === 'designs' ? designRows(res) : null;   // (for its Copy buttons)
     this.refreshBoardCard();
     return res;
+  }
+  // Planes board: load row i's plane (its parts came with the board), named after its pilot or the sample
+  copyDesign(i) {
+    const r = this.designList && this.designList[i];
+    if (!r) return false;
+    const got = codeToPlane(partsTextToCode(r.parts, r.sample || `${pilotName(r)}'s plane`));
+    if (!got.ok) { this.toast('That plane could not be loaded.', true); return false; }
+    this.$('hgBoardBox').style.display = 'none';
+    this.setBP(got.bp);
+    this.toast(`Copied ${got.bp.name}. Save as... keeps it.`, true);
+    return true;
+  }
+  // a tested plane -> the Planes board (the server takes it only if this pilot flew it on the boards; the samples
+  // are on that board already). Called after an AI test and after a board run; nothing to wait for.
+  sendGrade(parts) {
+    parts = parts.map(p => (Array.isArray(p) ? { type: p[0], x: p[1], y: p[2], z: p[3] } : p));   // (main.js keeps [type, x, y, z])
+    const key = planeKey(parts), t = Save.data.planeTests[key];
+    if (!t || t.v !== TEST_VERSION || PRESET_TESTS.tests[key]) return null;
+    return Leaderboard.gradePlane({ parts: partsToText(parts), v: TEST_VERSION, wave: t.wave, share: t.share }).catch(() => null);
   }
   // load the plane a board run was flown in, named after its pilot (callsigns come from the server, never typed)
   async copyFlown(id, day, who, btn = null, plane = '') {
@@ -1053,7 +1110,8 @@ export class Hangar {
     // a Copy button on a board row (all time, today, week, month, year)
     this.$('hgBoardView').onclick = e => {
       const b = e.target && e.target.closest ? e.target.closest('.rsCopy') : null;
-      if (b) this.copyFlown(Number(b.dataset.id), b.dataset.day || '', b.dataset.who || 'Pilot', b, b.dataset.plane || '');
+      if (b && b.dataset.i !== undefined) this.copyDesign(Number(b.dataset.i));
+      else if (b) this.copyFlown(Number(b.dataset.id), b.dataset.day || '', b.dataset.who || 'Pilot', b, b.dataset.plane || '');
     };
     this.$('hgAiGrades').onclick = () => { this.aiNoteOpen = !this.aiNoteOpen; this.refreshAiTest(); };
     this.$('hgMapSel').onchange = () => { this.mapChoice = this.$('hgMapSel').value; this.refreshMapSel(); };
@@ -1067,6 +1125,7 @@ export class Hangar {
     this.$('hgBoardYear').onclick = () => this.openBoard('year');
     this.$('hgBoardAll').onclick = () => this.openBoard('all');
     this.$('hgBoardPlane').onclick = () => this.openBoard('plane');
+    this.$('hgBoardDesigns').onclick = () => this.openBoard('designs');
     this.$('hgBoardPlaneSel').onchange = () => { this.boardPlane = this.$('hgBoardPlaneSel').value; this.openBoard('plane'); };
     this.$('hgBoardReroll').onclick = () => this.rerollCallsign();
     this.$('hgBoardLock').onclick = () => this.lockCallsign();

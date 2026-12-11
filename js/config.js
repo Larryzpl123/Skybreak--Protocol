@@ -5,7 +5,7 @@ export const CFG = {
 
   // Build id: the self-check in index.html compares against this. A mismatch means the browser is running stale cached JS.
   // Whenever the code changes, bump this AND __EXPECT_BUILD in index.html.
-  build: '2026-12-11a',
+  build: '2026-12-11c',
 
 
   // ---------- Online leaderboard ----------
@@ -149,6 +149,8 @@ export const CFG = {
       gunRange: 1100,
       leadAccuracy: 0.6,  // lead accuracy 0..1 (1 = perfect lead, which gets annoying fast)
       breakOffDist: 260,  // break away when this close
+      bladeBreakOff: 1.0, // in front of a blade: break away only this close, times the blades' reach (center to tip)
+      bladeCone: 0.8,     // (rad) "in front of a blade": within this angle of the way it points
       standoffDist: 360,  // orbit radius for idle enemies (620 -> 360: too far away turns fights into long chases)
       score: 100,
     },

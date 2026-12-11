@@ -24,6 +24,24 @@ export function keepInReach(pos, ceiling = CFG.world.ceiling) {
   const top = Math.min(ceiling, CFG.world.ceiling);
   if (pos.y > top) pos.y = top;
 }
+
+// how close an attacking fighter comes before it breaks away. When it is in front of a blade (within
+// CFG.enemy.fighter.bladeCone of the way one points) it holds on until it is inside the blades' reach: a head-on pass
+// at the edge (reported 2026-12-11: they broke away at 260, so a blade, reach about 50, could never touch one). Anywhere
+// else it breaks away as usual (holding on everywhere left fighters glued to your tail, where nothing can hit them).
+const _bd = new THREE.Vector3(), _tf = new THREE.Vector3();
+function breakOff(plane, pos) {
+  const F = CFG.enemy.fighter, m = plane.P && plane.P.bladeMounts;
+  if (!m || !m.length || !plane.quat) return F.breakOffDist;
+  _tf.copy(pos).sub(plane.pos).normalize();
+  const cos = Math.cos(F.bladeCone);
+  let reach = 0;
+  for (const b of m) {
+    if (_bd.set(b.dx || 0, 0, b.dz || 0).applyQuaternion(plane.quat).dot(_tf) < cos) continue;
+    reach = Math.max(reach, Math.hypot(b.x, b.y, b.z) + CFG.blade.length);
+  }
+  return reach ? Math.min(F.breakOffDist, reach * F.bladeBreakOff) : F.breakOffDist;
+}
 const _v = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 const _nose = new THREE.Vector3(0, 0, -1);
@@ -284,7 +302,7 @@ export class Enemy {
     let desired;
     if (!this.canAttack) {
       desired = this.orbitDesired(plane, CFG.enemy.fighter.standoffDist);
-    } else if (dist < CFG.enemy.fighter.breakOffDist) {
+    } else if (dist < breakOff(plane, this.pos)) {
       desired = this.pos.clone().sub(plane.pos).normalize();
       desired.y += 0.25;                       // pull up and break away, don't dive into the ground
     } else {
