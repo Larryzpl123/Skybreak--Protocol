@@ -30,8 +30,8 @@ replays it.
 
 ## 🛠️ The Hangar
 
-After training, the game opens in the hangar. Build a plane, or start from one of **14 sample planes**, then hit
-**SORTIE**. Feeling lucky? **Random** picks one of the 14 sample planes at random and loads it into the hangar, so
+After training, the game opens in the hangar. Build a plane, or start from one of **16 sample planes**, then hit
+**SORTIE**. Feeling lucky? **Random** picks one of the 16 sample planes at random and loads it into the hangar, so
 you can fly it as is or modify it first.
 
 | Input | Action |
@@ -91,9 +91,9 @@ ring.
 | Propeller | 8 | Cheap, light thrust; runs out of push at high speed |
 | Jet Engine | 16 | Heavy, but keeps pushing at high speed |
 | Cannon | 14 | One more gun |
-| Railgun | 18 | Fires on the same key as the cannon: one heavy slug, 2400 speed (the cannon's is 900), 110 damage, 1.1 s reload (all railguns fire together), no tracking. Counts as a weapon; a plane with only railguns is legal |
+| Railgun | 18 | Fires on the same key as the cannon: one heavy slug per railgun, 2400 speed (the cannon's is 900), 110 damage, 0.9 s reload (all railguns fire together), no tracking. The slug goes on through every enemy that isn't solid (bombers and the boss stop it). Counts as a weapon; a plane with only railguns is legal |
 | Missile Pylon | 8 | +4 missile capacity, and reloads missiles in flight (each pylon: one every 11 s; 15 s in the AI Ladder). Missile damage grows with the wave like enemy hull does, so one missile always downs a fighter; against a boss it grows with the boss level, so every boss takes about 6 missiles |
-| Blade | 6 | Clip an enemy with the blade and it takes heavy damage; you take none. The same enemy can only be hit once every 0.5 s. Works in solo and co-op; does nothing in Versus (PvP) or the AI Ladder |
+| Blade | 6 | A long edge (28 m). It points away from the part it hangs on: forward when mounted in front of a part, sideways on a wing tip. Fly an enemy into it: 130 damage at wave 1, growing with the wave like enemy hull; you take none, and flying on into what you just cut costs no collision damage. The same enemy can be cut once every 0.5 s. Counts as a weapon (a plane with only blades is legal). Works everywhere: solo, co-op, Versus (60% damage against players) and the AI Ladder |
 | Armor | 6 | Lots of hull, lots of weight |
 
 ### Sample planes
@@ -114,6 +114,8 @@ ring.
 | Razorback | Three blades. Fast, and it kills by flying through enemies |
 | Aerobat | Propeller aerobatic plane. The best roll in the hangar |
 | Lancer | Heavy, with a railgun, cannons and blades (no missile pylons) |
+| Longbow | Railguns only, on the Stock Fighter's frame |
+| Swordfish | Blades only: twin jets and five forward blades |
 
 ---
 
@@ -188,7 +190,12 @@ mountains cut by narrow valleys of water; fly low along them, and the water is s
 Each map grows its own trees: pines in the forest, snowy firs on the peaks and in the fjord, cacti in the desert,
 palms on the islands, junipers on the canyon floors, utility poles along the city streets, and dead, charred trees
 on the volcano (all of them cost hull if you hit them).
-Each map is 10 km across. You can climb to 2500 m: in the last 400 m the plane climbs less and less, then stops.
+Each map is 10 km across.
+**Thin air:** the air on this planet thins fast with height, so wings lift less and engines push less (propellers
+lose their push faster than jets). Every plane has its own **ceiling**, worked out from how you built it (the
+hangar shows it as CEILING): the Stock Fighter's is 2500 m, light jets with big wings climb higher, heavy armored
+planes stay lower. In the last 400 m below it the climb fades out and the controls get softer. Enemies have their
+own ceilings too: Bomber 1800 m, Shield Carrier 2000, Kamikaze Drone 2300, UFO Boss 2400, Fighter 2500, Ace 2800.
 The whole plane touches the ground, not just its middle: a wing tip, the nose or the tail in the ground (or a
 building) is a crash.
 Each comes with its own weather:
@@ -212,6 +219,10 @@ one; in the hangar you can also pick a random map or a map type just for fun. Gu
 and **Fjord** map types and their **Volcanic ash** weather all start joining the daily maps on 2026-12-12. Before
 that day the daily maps only used the original six map types and their weather, and the old tables are kept, so a
 day that was already played never changes.
+
+**No edges:** from 2026-12-12 the daily maps, and the maps you pick in the hangar for fun, wrap around: fly off one
+side and you come back in at the other, over the same ground, with no wall in between. The enemies follow you
+across. Earlier daily maps, the training map (and the AI Test) and the AI Ladder keep their edges.
 
 ### Enemies
 
@@ -240,7 +251,7 @@ Repair is always one third of all drops.
 | Blue | Shield | Absorbs 60 damage, 10 s (not the ground) |
 | Purple | EMP | Wipes nearby enemy bullets and damages nearby enemies |
 | Red | Afterburner | +30% speed and turn rate, 8 s |
-| Cyan | Focus | Enemy planes at half speed for 6 s |
+| Cyan | Focus | Time slows down (x0.7) for 6 s of game time: everything, your own plane, bullets, missiles and power-up timers included, so you get more time to aim and dodge. In co-op only the enemies slow down |
 | Mint | Wingman | A friendly escort flies with you for 20 s; it cannot be shot down. Never drops in co-op |
 | Pink | Piercing | Your bullets pass through the first enemy they hit and carry on to the next, 10 s. Bombers and the boss stop them |
 
@@ -305,7 +316,7 @@ In the hangar, under FLIGHT DATA:
   hull. It flies the normal waves, and duels against each of the original 10 sample planes (the same pilot flying
   both sides, versus rules). Two grades come out, from F to SSS: **Waves** and **Duels**. The stock fighter gets
   about a **C** for Waves and a **B** for Duels. It takes a few seconds, always gives the same plane the same
-  grades, and is local only: nothing is sent and nothing is ranked. The 14 sample planes come with their grades
+  grades, and is local only: nothing is sent and nothing is ranked. The 16 sample planes come with their grades
   already filled in, so you can see them without running a test.
 - **Design duel**: pick any two planes (this one, your saved planes, the sample planes, or a plane code) and they
   fight 20 duels, both flown by the same computer pilot, so the designs decide.
@@ -327,7 +338,7 @@ The **AI Ladder** button (next to Sortie) is a 1v1 against an AI pilot, in your 
   lost). From level 4 it dodges when you hold it in your sights, from level 7 it fires missiles of its own. Its
   plane and rank change too (Rookie in a Prop Trainer at level 1, Phantom in a Delta Dart from level 28). Past
   level 30 its skill stays the same but its hull and guns keep getting stronger, so the ladder never ends.
-- Each level has its own map, always in clear weather. No power-ups: just you and the AI. Blades do nothing here.
+- Each level has its own map, always in clear weather. No power-ups: just you and the AI.
 - The **AI Ladder** tab on the leaderboard ranks pilots by the highest level cleared (who got there first breaks
   a tie). It never touches your Elo. At most 15 levels a day count on the board.
 
@@ -369,7 +380,7 @@ js/tutorial.js    flight training + hangar tips
 js/leaderboard.js online leaderboard client
 js/weather.js     all weather (fog, rain, snow, storms, ash, wind, dusk, night) and its effects
 js/maps.js        today's map, random maps
-js/presettests.js preset AI-test grades for the 14 sample planes
+js/presettests.js preset AI-test grades for the 16 sample planes
 js/config.js      every tunable number in one place
 ```
 
@@ -421,8 +432,8 @@ If the host leaves, the game ends for everyone.
 - Against players the cannon does 60% damage and a missile does 90. A missile homing on you shows a warning:
   **MISSILE** and its distance under the crosshair, an arrow around the crosshair pointing to it, and a red dot
   on the radar. A hard break when you see it shakes it off. A power-up appears near the fight every 12 seconds
-  (still only six of the original seven here, no EMP; Focus, Wingman and Piercing never drop in Versus, and
-  blades do nothing).
+  (still only six of the original seven here, no EMP; Focus, Wingman and Piercing never drop in Versus). A railgun
+  slug does 80% damage against players, a blade cut 60%.
 - **Rating (Elo):** everyone starts at 1000. A 1v1 between equals moves 16 points each way; beating someone
   rated higher gains more. With 3 or 4 pilots every pair counts as one game. A match is rated when every pilot
   has a pilot number and flies a normal plane (no Creative plane over the limits); the room says whether it is.
