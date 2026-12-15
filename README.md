@@ -5,6 +5,8 @@ A 3D air-combat shooter where you **build your own plane out of blocks**, and th
 Endless waves of five enemy types, ten kinds of power-ups, and a boss every five waves.
 Runs in the browser. No build step, no install beyond Python 3 (already on every Mac).
 
+Play it live on: https://peilinzhong2008.github.io/Skybreak-Protocol/.
+
 ---
 
 ## ▶️ Play
