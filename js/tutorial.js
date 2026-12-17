@@ -13,28 +13,33 @@ export const STEPS = [
   {
     text: 'Hold <b>W</b> to pull the nose up. Climb 150 higher.',
     touch: 'Push the <b>stick</b> (bottom left) up to pull the nose up. Climb 150 higher.',
+    pad: 'Push the <b>left stick</b> up to pull the nose up. Climb 150 higher. (The pause menu can turn up and down around.)',
     setup: t => { t.s.y0 = t.plane.pos.y; },
     progress: t => (t.plane.pos.y - t.s.y0) / 150,
   },
   {
     text: 'Hold <b>A</b> or <b>D</b> to bank. A banked plane turns by itself. Turn 90&deg; either way.',
     touch: 'Push the <b>stick</b> left or right to bank. A banked plane turns by itself. Turn 90&deg; either way.',
+    pad: 'Push the <b>left stick</b> left or right to bank. A banked plane turns by itself. Turn 90&deg; either way.',
     setup: t => { t.s.turned = 0; },
     progress: t => Math.abs(t.s.turned) / (Math.PI / 2),
   },
   {
     text: 'Tight turn: hold <b>A</b> (or <b>D</b>) <i>and</i> <b>W</b> together to pull through it. Turn all the way around (180&deg;).',
     touch: 'Tight turn: push the stick <b>diagonally up and to the side</b> to bank and pull at once. Turn all the way around (180&deg;).',
+    pad: 'Tight turn: push the left stick <b>sideways and toward climb</b> together to pull through it. Turn all the way around (180&deg;).',
     setup: t => { t.s.turned = 0; },
     progress: t => Math.abs(t.s.turned) / Math.PI,
   },
   {
     text: '<b>Shift</b> = throttle up, <b>Ctrl</b> = throttle down. Speed up to 260.',
     touch: 'Hold <b>FASTER</b> (right side) to throttle up, <b>SLOWER</b> to slow down. Speed up to 260.',
+    pad: '<b>RB</b> (R1) = throttle up, <b>LB</b> (L1) = throttle down. Speed up to 260.',
     progress: t => (t.plane.speed - t.plane.P.speedBase) / (260 - t.plane.P.speedBase),
   },
   {
     touch: 'A target drone is circling you. Hold <b>FIRE</b>. Aim at the <b style="color:var(--gold)">gold ring</b> in front of it (where it <i>will</i> be), not at the drone itself.',
+    pad: 'A target drone is circling you. <b>RT</b> (R2) fires the cannon. Aim at the <b style="color:var(--gold)">gold ring</b> in front of it (where it <i>will</i> be), not at the drone itself.',
     text: 'A target drone is circling you. <b>Space</b> fires the cannon. Aim at the <b style="color:var(--gold)">gold ring</b> in front of it (where it <i>will</i> be), not at the drone itself.',
     setup: t => { t.s.target = t.spawnTarget(700); },
     progress: t => (t.s.target.alive ? 1 - t.s.target.hp / t.s.target.maxHp : 1),
@@ -42,6 +47,7 @@ export const STEPS = [
   {
     text: 'Missiles: point roughly at the new target until its box turns <b style="color:var(--gold)">gold</b> (locked), then press <b>F</b>.',
     touch: 'Missiles: point roughly at the new target until its box turns <b style="color:var(--gold)">gold</b> (locked), then tap <b>MISSILE</b>.',
+    pad: 'Missiles: point roughly at the new target until its box turns <b style="color:var(--gold)">gold</b> (locked), then press <b>LT</b> (L2).',
     setup: t => { t.plane.missiles = Math.max(t.plane.missiles, 2); t.s.target = t.spawnTarget(1100); },
     progress: t => {
       // never get stuck here: if every missile missed, hand out two more
@@ -66,8 +72,8 @@ export const STEPS = [
 ];
 
 export class Training {
-  constructor({ plane, waves, drops, weapons, scene, touch = false }) {
-    Object.assign(this, { plane, waves, drops, weapons, scene, touch });
+  constructor({ plane, waves, drops, weapons, scene, touch = false, pad = () => false }) {   // pad(): is a controller in use?
+    Object.assign(this, { plane, waves, drops, weapons, scene, touch, pad });
     this.i = -1;
     this.s = {};
     this.lastHeading = heading(plane.forward());
@@ -100,10 +106,12 @@ export class Training {
   render(frac, text) {
     const n = STEPS.length;
     this.$('tutStep').textContent = this.i < n ? `TRAINING ${this.i + 1} / ${n}` : 'TRAINING';
-    if (text !== undefined || this.shownStep !== this.i) {
+    const pad = this.pad();
+    if (text !== undefined || this.shownStep !== this.i || this.shownPad !== pad) {
       const st = STEPS[this.i];
-      this.$('tutText').innerHTML = text !== undefined ? text : (this.touch && st.touch) || st.text;
+      this.$('tutText').innerHTML = text !== undefined ? text : (pad && st.pad) || (this.touch && st.touch) || st.text;
       this.shownStep = this.i;
+      this.shownPad = pad;
     }
     this.$('tutFill').style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
   }

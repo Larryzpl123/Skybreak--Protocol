@@ -295,6 +295,8 @@
   #help{position:absolute;left:18px;top:16px;font-size:11.5px;line-height:1.75;color:var(--dim);
     background:rgba(8,16,24,.45);border:1px solid rgba(120,200,230,.16);border-radius:10px;padding:9px 12px}
   #help b{color:var(--ink)}
+  .padHelp{display:none} body.pad .padHelp{display:block} body.pad .keyHelp{display:none}   /* a controller in use (gamepad.js) */
+  .hgBtn.padPick{outline:3px solid var(--gold);outline-offset:2px}
 
   /* game over panel */
   #over{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
@@ -612,12 +614,13 @@
         <button id="pauseEnd" class="hgBtn">End run</button>
         <button id="pauseHangar" class="hgBtn">Back to the hangar</button>
         <button id="pauseSound" class="hgBtn">Sound: ON</button>
+        <button id="pausePad" class="hgBtn" style="display:none">Controller: stick up = climb</button>
       </div>
       <div id="pauseMusic"><span id="pmName"></span>
         <button id="pmPrev" class="hgBtn" title="Previous">&#9198;</button><button id="pmPlay" class="hgBtn" title="Play / pause">&#9654;</button><button id="pmNext" class="hgBtn" title="Next">&#9197;</button></div>
       <div id="pauseNote"></div>
       <div id="pausePerf"></div>
-      <div class="keysOnly" style="font-size:11.5px;color:var(--dim);margin-top:8px">Esc or P: resume</div>
+      <div class="keysOnly" style="font-size:11.5px;color:var(--dim);margin-top:8px"><span class="keyHelp">Esc or P: resume</span><span class="padHelp">B or Start: resume</span></div>
     </div>
     <div id="pauseCount">3</div>
   </div>
@@ -635,11 +638,15 @@
       <span class="keysOnly">Esc: menu</span><button id="tutSkip" class="hgBtn">Skip training</button></div>
   </div>
 
-  <div id="help">
+  <div id="help"><div class="padHelp">
+    <b>Left stick</b> Steer &nbsp; <b>RB/LB</b> Throttle &nbsp; <b>Right stick</b> Yaw<br>
+    <b>RT</b> or <b>A</b> Cannon &nbsp; <b>LT</b> or <b>X</b> Missile (needs lock) &nbsp; <b>Start</b> Pause<br>
+    Hold the stick sideways to turn. Shoot the <span style="color:var(--gold)">gold ring</span>, not the plane.
+  </div><div class="keyHelp">
     <b>W/S</b> Pull up / Dive &nbsp; <b>A/D</b> Bank left / right &nbsp; <b>Q/E</b> Yaw<br>
     <b>Shift/Ctrl</b> Throttle &nbsp; <b>Space</b> Cannon &nbsp; <b>F</b> Missile (needs lock) &nbsp; <b>Esc</b> Pause<br>
     Hold <b>A</b> or <b>D</b> to turn. Shoot the <span style="color:var(--gold)">gold ring</span>, not the plane.
-  </div>
+  </div></div>
 
   <!-- artificial horizon: bank and pitch at a glance, so you never flip over without noticing -->
   <div id="horizonBox">
@@ -978,7 +985,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-12-11d';
+  window.__EXPECT_BUILD = '2026-12-16a';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.
@@ -1031,7 +1038,7 @@
 <script>
   (function () {
     var MODULES = ['main', 'config', 'terrain', 'plane', 'weapons', 'enemies', 'waves', 'hud', 'hangar',
-                   'parts', 'spec', 'partMesh', 'struts', 'pick', 'blueprint', 'save', 'powerups', 'tutorial', 'leaderboard', 'weather', 'maps', 'touch',
+                   'parts', 'spec', 'partMesh', 'struts', 'pick', 'blueprint', 'save', 'powerups', 'tutorial', 'leaderboard', 'weather', 'maps', 'touch', 'gamepad',
                    'net', 'coop', 'lobby', 'view', 'versus', 'share', 'ladder', 'autopilot', 'planetest', 'duel', 'rand', 'quality', 'sound', 'effects', 'sky', 'aiprompt', 'presettests', 'music', 'wingman'];
     var imports = { three: 'https://unpkg.com/three@0.169.0/build/three.module.js' };
     MODULES.forEach(function (m) {

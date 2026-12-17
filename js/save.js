@@ -32,7 +32,7 @@ const blank = () => ({
   tutorialDone: false,    // finished or skipped the first-flight training
   hangarTipsDone: false,  // saw (or skipped) the one-time hangar tips
   installTipDone: false,  // phones: saw the "add to Home Screen" steps once
-  controls: { mode: 'stick', invertY: false },   // touch controls: 'stick' or 'tilt'
+  controls: { mode: 'stick', invertY: false, padInvertY: false },   // touch controls: 'stick' or 'tilt'; padInvertY: a controller's stick
   creative: false,        // hangar Creative mode (no load limit; planes over the budget go on the Creative board only)
   lb: null,               // online leaderboard identity { id, token, callsign }, see leaderboard.js
   recent: [],             // the last RECENT runs: { plane, parts, wave, score, build, time, acc, cause, dmg:{fire,ram,drone,terrain} }
@@ -79,7 +79,7 @@ function sanitize(o) {
   d.installTipDone = o.installTipDone === true;
   d.creative = o.creative === true;
   if (o.controls && typeof o.controls === 'object') {
-    d.controls = { mode: o.controls.mode === 'tilt' ? 'tilt' : 'stick', invertY: o.controls.invertY === true };
+    d.controls = { mode: o.controls.mode === 'tilt' ? 'tilt' : 'stick', invertY: o.controls.invertY === true, padInvertY: o.controls.padInvertY === true };
   }
   if (o.lb && Number.isInteger(o.lb.id) && o.lb.id > 0 && typeof o.lb.token === 'string' && /^[0-9a-f]{16,100}$/.test(o.lb.token)) {
     d.lb = { id: o.lb.id, token: o.lb.token, callsign: str(o.lb.callsign), locked: o.lb.locked === true };

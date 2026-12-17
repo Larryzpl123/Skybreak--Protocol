@@ -136,6 +136,24 @@ ring.
 | `N` | Fly again with a random plane |
 | `H` | Hangar (change / edit / rebuild your plane) |
 
+### With a game controller
+
+Any controller your browser recognizes, over USB or Bluetooth. Press any button once so the browser sees it. The
+names below are Xbox's, with PlayStation's in brackets.
+Building in the hangar still needs the mouse.
+
+| Controller | Action |
+|---|---|
+| Left stick or D-pad | Steer: sideways = bank, up = climb (a half push is a gentler turn). The pause menu can turn up and down around |
+| Right stick, sideways | Yaw trim |
+| `RT` (R2) or `A` (✕) | Cannon (and Railgun) |
+| `LT` (L2) or `X` (□) | Missile (needs a lock) |
+| `RB` / `LB` (R1 / L1) | Throttle up / down |
+| `Start` (Options) | Pause. In the hangar: sortie. In co-op and Versus: twice = leave |
+
+In the pause menu and on the results screen, the stick or D-pad moves, `A` presses, and `B` resumes. If the controller
+disconnects in a solo flight, the game pauses.
+
 ### On a phone or tablet
 
 **Best: add it to your Home Screen** so it opens full screen, with its own icon and no address bar (the game
@@ -171,7 +189,9 @@ Watch for the **PULL UP** warning.
   **Sound: ON/OFF**.
 - **Music:** the 🎵 button in the hangar's top bar picks a local folder of mp3s (or just a few tracks). Three modes:
   repeat one, play in order, and shuffle (a round without repeats). The pause screen has previous / play / next,
-  and the track name shows on screen while you fly.
+  and the track name shows on screen while you fly. In order, previous and next go round: from the first track back to
+  the last, and from the last on to the first. More than 3 seconds into a track, previous starts it again first. The
+  next / previous / play keys on a keyboard, headset or speaker work too.
 - **Graphics: Auto / High / Low** in the hangar. High adds a gradient sky, clouds, the sun, smoke from explosions
   and longer missile trails. Auto uses High, measures the frame rate a few seconds into a flight, and switches
   this device to Low if it runs under 45 fps or stutters. The pause screen shows the frame rate and what Auto
@@ -373,7 +393,8 @@ js/plane.js       flight model
 js/weapons.js     cannon, railgun, missiles, blades, enemy fire
 js/effects.js     explosions, missile trails, muzzle flashes
 js/sound.js       all sound (Web Audio, generated in the browser)
-js/music.js       background music player (local files, playlists, next/prev)
+js/music.js       background music player (local files, playlists, next/prev, media keys)
+js/gamepad.js     game controllers
 js/sky.js         gradient sky, clouds and sun (high graphics)
 js/quality.js     graphics setting and the frame-rate check
 js/rand.js        the simulation's random source (fixed for the AI Test)

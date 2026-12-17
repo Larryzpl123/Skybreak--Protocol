@@ -28,6 +28,7 @@ import { Sound } from './sound.js';
 import { Effects } from './effects.js';
 import { Sky } from './sky.js';
 import { TouchControls, isTouch } from './touch.js';
+import { Gamepads, BTN } from './gamepad.js';
 import { Net } from './net.js';
 import { Coop } from './coop.js';
 import { Lobby } from './lobby.js';
@@ -190,15 +191,64 @@ function readInput() {
     fire: keys[' '],
     missile: keys['f'],
   };
-  if (!touch) return k;
-  // touch values are 0..1 (analog stick / tilt) or true/false (buttons); keep whichever is stronger
-  const t = touch.input();
+  const more = [];
+  if (touch) more.push(touch.input());
+  if (pad.active) more.push(pad.input(Save.data.controls.padInvertY));
+  if (!more.length) return k;
+  // touch and controller values are 0..1 (analog stick / tilt) or true/false (buttons); keep whichever is stronger
+  const val = v => (v === true ? 1 : +v || 0);
   const out = {};
-  for (const name in k) {
-    const a = k[name] === true ? 1 : (+k[name] || 0), b = t[name] === true ? 1 : (+t[name] || 0);
-    out[name] = Math.max(a, b);
-  }
+  for (const name in k) out[name] = Math.max(val(k[name]), ...more.map(t => val(t[name])));
   return out;
+}
+
+/* ---------- Game controller (gamepad.js): read once per frame, before everything else ---------- */
+const pad = new Gamepads();
+const PAUSE_BTNS = ['pauseResume', 'pauseRestart', 'pauseEnd', 'pauseHangar', 'pauseSound', 'pausePad', 'pmPrev', 'pmPlay', 'pmNext'];
+const OVER_BTNS = ['overR', 'overN', 'overH'];
+let padMenu = null, padPick = 0, padMenuT = 0, padWas = false, padUsedT = -1e9;
+function updatePad() {
+  pad.poll();
+  if (pad.active && (pad.down.size || pad.axes.slice(0, 2).some(v => Math.abs(v) > 0.3))) padUsedT = performance.now();
+  if (pad.active !== padWas) {                        // connected (first touched) or gone
+    padWas = pad.active;
+    document.body.classList.toggle('pad', pad.active);   // the key list at the top shows the controller's buttons
+    if (pad.active && mode === 'hangar') hangar.toast('Controller connected. START: sortie (building needs the mouse)', true);
+    else if (pad.active) hud.message('CONTROLLER CONNECTED', 1.5);
+    if (paused && paused.count === null) renderPausePad();
+  }
+  if (pad.lost && performance.now() - padUsedT < 10000) { pauseGame(); }   // it ran out of battery mid-fight
+
+  const $ = id => document.getElementById(id);
+  const menu = mode === 'hangar' ? null : paused ? (paused.count === null ? PAUSE_BTNS : null) : gameOver ? OVER_BTNS : null;
+  if (menu !== padMenu) {                             // a menu opened or closed
+    if (padMenu) for (const id of padMenu) $(id).classList.remove('padPick');
+    padMenu = menu; padPick = 0; padMenuT = performance.now();
+  }
+  if (!pad.active) { if (menu) for (const id of menu) $(id).classList.remove('padPick'); return; }
+
+  if (mode === 'hangar') {
+    if (hangar.modalOpen()) { if (pad.hit(BTN.B)) hangar.onKey({ key: 'Escape' }); }
+    else if (pad.hit(BTN.START)) { pad.swallow(); hangar.trySortie(); }
+    return;
+  }
+  if (!menu) {
+    if (pad.hit(BTN.START) && !paused) { if (canPause()) pauseGame(); else if (coop.active) askLeaveCoop(); }
+    return;
+  }
+  const shown = menu.filter(id => $(id).style.display !== 'none' && (!id.startsWith('pm') || $('pauseMusic').classList.contains('show')));
+  if (!shown.length) return;
+  padPick = ((padPick + pad.nav) % shown.length + shown.length) % shown.length;
+  for (const id of menu) $(id).classList.toggle('padPick', id === shown[padPick]);
+  if (paused && (pad.hit(BTN.B) || pad.hit(BTN.START))) { pad.swallow(); resumeGame(); return; }
+  // results: the first 0.8 s don't count, so a thumb still firing doesn't start the next run by accident
+  if (pad.hit(BTN.A) && (paused || performance.now() - padMenuT > 800)) { pad.swallow(); $(shown[padPick]).onclick(); }
+}
+// the pause menu's "which way is up" button, only with a controller
+function renderPausePad() {
+  const b = document.getElementById('pausePad');
+  b.style.display = pad.active ? '' : 'none';
+  b.textContent = `Controller: stick ${Save.data.controls.padInvertY ? 'back (down)' : 'up'} = climb`;
 }
 
 /* ================= Event callbacks ================= */
@@ -535,13 +585,14 @@ function overButtons() {
 }
 const SOLO_KEYS = document.getElementById('overKeys').innerHTML;
 let leaveAskT = 0;
+const leaveKey = () => (pad.active ? 'Start' : 'Esc');
 // Leaving: co-op and unrated versus leave on the second press. A rated versus match can't really be locked
 // (a tab can always be closed), so leaving one counts as a loss, and the warning says so.
 function askLeaveCoop(now = false) {
   if (now || gameOver || performance.now() - leaveAskT < 2500) { leaveCoop(); return; }
   leaveAskT = performance.now();
-  if (coop.versus && coop.vs.leavingLoses) hud.message('LEAVING NOW COUNTS AS A LOSS', 2.5, 'You would be placed last and lose rating. Press Esc again to leave anyway.');
-  else hud.message(coop.versus ? 'PRESS ESC AGAIN TO LEAVE THE MATCH' : 'PRESS ESC AGAIN TO LEAVE CO-OP', 2.5);
+  if (coop.versus && coop.vs.leavingLoses) hud.message('LEAVING NOW COUNTS AS A LOSS', 2.5, `You would be placed last and lose rating. Press ${leaveKey()} again to leave anyway.`);
+  else hud.message(coop.versus ? `PRESS ${leaveKey().toUpperCase()} AGAIN TO LEAVE THE MATCH` : `PRESS ${leaveKey().toUpperCase()} AGAIN TO LEAVE CO-OP`, 2.5);
 }
 // the Leave button in the "down" box: in a rated match the first tap only warns
 let leaveBtnT = 0;
@@ -586,7 +637,7 @@ function startTestFlight(bp) {
 function startTraining() {
   if (coop.role && inRoom()) return;
   launch(cloneBP(DEFAULT_BLUEPRINT), TRAINING_MAP);
-  training = new Training({ plane, waves, drops, weapons, scene, touch: TOUCH });
+  training = new Training({ plane, waves, drops, weapons, scene, touch: TOUCH, pad: () => pad.active });
   hud.message('TRAINING', 2);
 }
 function endTraining() {
@@ -664,6 +715,7 @@ function showPauseMenu() {
   $('pausePerf').textContent = Quality.readout();
   $('pauseSound').textContent = `Sound: ${Sound.on() ? 'ON' : 'OFF'}`;
   renderPauseMusic();
+  renderPausePad();
   $('pauseNote').textContent = ladder.active ? 'Restart starts this level over. End run goes back to the hangar (your ladder progress is kept).'
     : real ? 'Restart and End run need two clicks. Both count like being shot down: this run\'s score is saved.' : '';
 }
@@ -1209,6 +1261,7 @@ function loop(now) {
   if (mode === 'flight' && !paused && document.visibilityState !== 'hidden') Quality.sample(now - last);   // (quality.js)
   const dt = Math.min((now - last) / 1000, 0.05);   // clamp, so switching tabs doesn't cause one huge frame step
   last = now;
+  updatePad();
   if (mode === 'hangar') {
     Sound.engine(false);
     hangar.update(dt);
@@ -1288,6 +1341,7 @@ if (DEBUG) window.__sb = {
   get training() { return training; },
   get testFlight() { return testFlight; },
   get touch() { return touch; },
+  pad, Music,
   readInput,
   get map() { return flightMap; },
   applyMap,
@@ -1321,6 +1375,7 @@ document.getElementById('hgFlip').onclick = () => { if (touch) touch.flipScreen(
 started = true;
 onViewChange();
 document.getElementById('pauseResume').onclick = () => resumeGame();
+document.getElementById('pausePad').onclick = () => { Save.data.controls.padInvertY = !Save.data.controls.padInvertY; Save.write(); renderPausePad(); };
 document.getElementById('pauseSound').onclick = () => { Sound.toggle(); document.getElementById('pauseSound').textContent = `Sound: ${Sound.on() ? 'ON' : 'OFF'}`; hangar.refreshSound(); };
 
 /* ---------- Music (music.js): a row in the pause menu, and the song's name for a moment when a new one starts ---------- */

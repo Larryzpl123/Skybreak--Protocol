@@ -8,6 +8,8 @@
 // Modes: 'one' (repeat this song), 'order' (the folder's order, then from the top), 'shuffle' (every song once per
 // round, in a random order, then a new round). Music has its own volume and play / pause; the Sound button only
 // mutes the game's sound effects.
+// The keys on a keyboard, headset or speaker (next / previous / play / pause) work too, through the browser's Media
+// Session, which also shows the song's name in the system's player.
 
 import { Save } from './save.js';
 
@@ -50,11 +52,23 @@ export class Playlist {
     }
     return this.start((this.current + 1) % n);
   }
-  // "previous": the song that played before this one (or this one again from the start when there is none)
-  prev() {
-    if (!this.count) return -1;
-    if (!this.history.length) return this.current;
-    this.current = this.history.pop();
+  // "previous". In order / Repeat one: the song above this one in the list, and from the first one round to the last.
+  // Shuffle: the song that really played before this one; with none left to go back to, another random one.
+  prev(mode = 'shuffle') {
+    const n = this.count;
+    if (!n) return -1;
+    if (mode !== 'shuffle') {
+      this.current = this.current < 0 ? n - 1 : (this.current - 1 + n) % n;
+    } else {
+      while (this.history.length && this.history[this.history.length - 1] === this.current) this.history.pop();
+      if (this.history.length) this.current = this.history.pop();
+      else if (n > 1) {
+        const others = [...Array(n).keys()].filter(i => i !== this.current);
+        const fresh = others.filter(i => !this.played.has(i));
+        const pool = fresh.length ? fresh : others;
+        this.current = pool[Math.floor(this.rand() * pool.length)];
+      } else this.current = 0;
+    }
     this.played.add(this.current);
     return this.current;
   }
@@ -104,12 +118,14 @@ export const Music = {
   handle: null,
   url: null,
   fails: 0,
+  dir: 1,                     // which way the last skip went, so a file that can't play is passed in the same direction
+  loads: 0,                   // counts play() calls: only the newest one may start its song
   listeners: [],
 
   canPickFolder() { return typeof globalThis.showDirectoryPicker === 'function'; },
   settings() { return Save.data.music || (Save.data.music = { mode: 'shuffle', vol: 0.6, playing: false, had: false }); },
   onChange(fn) { this.listeners.push(fn); },
-  emit() { for (const f of this.listeners) { try { f(); } catch {} } },
+  emit() { this.showInSystem(); for (const f of this.listeners) { try { f(); } catch {} } },
   playing() { return !!(this.audio && !this.audio.paused && this.list.current >= 0); },
   nowName() { const t = this.tracks[this.list.current]; return t ? t.name : ''; },
 
@@ -118,14 +134,40 @@ export const Music = {
     const a = this.audio = new Audio();
     a.preload = 'auto';
     a.volume = this.settings().vol;
-    a.onended = () => this.play(this.list.next(this.settings().mode, true));
+    a.onended = () => { this.dir = 1; this.play(this.list.next(this.settings().mode, true)); };
     a.onerror = () => {                         // a file the browser can't play: skip it (and stop if none play)
       if (++this.fails >= Math.min(this.tracks.length, 8)) { this.fails = 0; this.emit(); return; }
-      this.play(this.list.next(this.settings().mode === 'one' ? 'order' : this.settings().mode));
+      const mode = this.settings().mode === 'one' ? 'order' : this.settings().mode;
+      this.play(this.dir < 0 ? this.list.prev(mode) : this.list.next(mode));
     };
     a.onplaying = () => { this.fails = 0; this.emit(); };
     a.onpause = () => this.emit();
+    this.wireMediaKeys();
     return a;
+  },
+
+  // next / previous / play / pause from a keyboard, headset, speaker or the system's player. Without these handlers the
+  // browser only does play / pause itself and ignores next and previous.
+  wireMediaKeys() {
+    const ms = typeof navigator !== 'undefined' ? navigator.mediaSession : null;
+    if (!ms) return;
+    const on = (action, fn) => { try { ms.setActionHandler(action, fn); } catch {} };   // (an action this browser doesn't know)
+    on('nexttrack', () => this.next());
+    on('previoustrack', () => this.prev());
+    on('play', () => { if (!this.playing()) this.toggle(); });
+    on('pause', () => { if (this.playing()) this.toggle(); });
+  },
+  showInSystem() {
+    const ms = typeof navigator !== 'undefined' ? navigator.mediaSession : null;
+    if (!ms || !this.audio) return;
+    try {
+      ms.playbackState = this.playing() ? 'playing' : this.nowName() ? 'paused' : 'none';
+      const title = this.nowName();
+      if (title !== this.shownTitle && typeof MediaMetadata !== 'undefined') {
+        this.shownTitle = title;
+        ms.metadata = title ? new MediaMetadata({ title, artist: this.folder, album: 'Skybreak Protocol' }) : null;
+      }
+    } catch {}
   },
 
   // on load: the folder Chrome remembered, if any
@@ -184,15 +226,17 @@ export const Music = {
     const t = this.tracks[i];
     const a = this.ensureAudio();
     if (!t || !a) return;
+    const load = ++this.loads;
     let file = t.file;
     if (!file && t.handle) { try { file = await t.handle.getFile(); } catch { file = null; } }
+    if (load !== this.loads) return;            // skipped again while this file was being opened
     if (!file) { a.onerror && a.onerror(); return; }
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = URL.createObjectURL(file);
     a.src = this.url;
     a.loop = this.settings().mode === 'one';
     this.setPlaying(true);
-    try { await a.play(); } catch { this.waitForInput(); }    // no click yet (autoplay rules): start on the first input
+    try { await a.play(); } catch { if (load === this.loads) this.waitForInput(); }    // no click yet (autoplay rules): start on the first input
     this.emit();
   },
   waitForInput() {
@@ -214,13 +258,15 @@ export const Music = {
     else { this.setPlaying(false); a.pause(); }
     this.emit();
   },
-  next() { if (this.tracks.length) this.play(this.list.next(this.settings().mode)); },
+  next() { if (this.tracks.length) { this.dir = 1; this.play(this.list.next(this.settings().mode)); } },
   prev() {
     if (!this.tracks.length) return;
     if (this.audio && this.audio.currentTime > 3) { this.audio.currentTime = 0; return; }   // like any player: restart first
-    this.play(this.list.prev());
+    this.dir = -1;
+    this.play(this.list.prev(this.settings().mode));
   },
   stop() {
+    this.loads++;                               // (a song still being opened must not start after this)
     if (this.audio) { this.audio.pause(); this.audio.removeAttribute('src'); }
     if (this.url) { URL.revokeObjectURL(this.url); this.url = null; }
   },
