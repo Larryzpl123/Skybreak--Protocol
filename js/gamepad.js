@@ -26,6 +26,7 @@ export class Gamepads {
     this.axes = [];
     this.standard = true;
     this.nav = 0;             // a menu step this frame: -1 back, 1 forward, 0 none
+    this.side = false;        // ... and it was sideways (moves a slider instead)
     this.navHeld = false;
     this.lost = false;        // true for the one frame after the controller in use went away
   }
@@ -66,9 +67,9 @@ export class Gamepads {
     const [x = 0, y = 0] = this.axes;
     const s = Math.abs(x) > Math.abs(y) ? x : y;
     if (this.navHeld) { if (Math.abs(s) < NAV_OFF) this.navHeld = false; }
-    else if (Math.abs(s) > NAV_ON) { this.navHeld = true; this.nav = Math.sign(s); }
-    if (this.hit(BTN.UP) || this.hit(BTN.LEFT)) this.nav = -1;
-    if (this.hit(BTN.DOWN) || this.hit(BTN.RIGHT)) this.nav = 1;
+    else if (Math.abs(s) > NAV_ON) { this.navHeld = true; this.nav = Math.sign(s); this.side = s === x; }
+    if (this.hit(BTN.UP) || this.hit(BTN.LEFT)) { this.nav = -1; this.side = this.hit(BTN.LEFT); }
+    if (this.hit(BTN.DOWN) || this.hit(BTN.RIGHT)) { this.nav = 1; this.side = this.hit(BTN.RIGHT); }
   }
 
   hit(b) { return this.edge.has(b); }                                  // went down this frame

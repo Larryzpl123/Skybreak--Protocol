@@ -11,13 +11,37 @@
 // The keys on a keyboard, headset or speaker (next / previous / play / pause) work too, through the browser's Media
 // Session, which also shows the song's name in the system's player.
 
-import { Save } from './save.js';
+// After a refresh the same song goes on where it was: this browser's storage keeps which song, how far in, and the last
+// few before it (NOW_KEY; not in save.txt and never sent anywhere). .mp4 videos work too: only their sound is played.
+// Every song is played about equally loud (loudness.js): the player's volume times a factor for the song.
 
-export const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm)$/i;
+import { Save } from './save.js';
+import { gainFor, measure, known, keep, canMeasure } from './loudness.js';
+
+export const AUDIO_EXT = /\.(mp3|mp4|m4a|aac|wav|ogg|oga|opus|flac|webm)$/i;
 export const MODES = ['one', 'order', 'shuffle'];
 export const MODE_LABEL = { one: 'Repeat one', order: 'In order', shuffle: 'Shuffle' };
-const MAX_TRACKS = 2000, MAX_DEPTH = 4;
+export const MAX_TRACKS = 10000;
+const MAX_DEPTH = 4;
+const NOW_KEY = 'skybreak_now', KEEP_BEFORE = 30;
 export const trackName = file => String(file || '').replace(/^.*[\\/]/, '').replace(AUDIO_EXT, '');
+
+// Search: the positions of the songs that have every word of q in their name or folder, names first. Capitals and
+// accents don't matter (a Mac also stores accents in file names differently from how they are typed).
+const fold = s => String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function searchTracks(tracks, q) {
+  const words = fold(q || '').split(/\s+/).filter(Boolean);
+  if (!words.length) return tracks.map((t, i) => i);
+  const byName = [], byFolder = [];
+  tracks.forEach((t, i) => {
+    if (t.key === undefined) { t.key = fold(t.name); t.keyAll = fold(trackFolder(t)) + ' ' + t.key; }
+    if (words.every(w => t.key.includes(w))) byName.push(i);
+    else if (words.every(w => t.keyAll.includes(w))) byFolder.push(i);
+  });
+  return byName.concat(byFolder);
+}
+// the folders a song is in, inside the chosen one ("" at the top)
+export const trackFolder = t => String(t.path || '').split('/').slice(t.file && t.path.includes('/') ? 1 : 0, -1).join(' / ');
 
 // Which song comes next. Pure (no audio, no DOM), so it can be tested on its own.
 export class Playlist {
@@ -27,6 +51,26 @@ export class Playlist {
     this.current = -1;
     this.played = new Set();      // songs already played in this shuffle round (the current one included)
     this.history = [];            // what played before, for "previous"
+    this.queued = -1;             // shuffle: the next song, when peek() has already drawn it
+  }
+  // shuffle: the songs that can come next. All played = a new round, never the same song twice in a row
+  pool() {
+    const all = [...Array(this.count).keys()], left = all.filter(i => !this.played.has(i));
+    return left.length ? left : all.filter(i => i !== this.current || this.count === 1);
+  }
+  // which song Next would play, without playing it
+  peek(mode) {
+    if (!this.count || this.current < 0) return -1;
+    if (mode !== 'shuffle') return (this.current + 1) % this.count;
+    const pool = this.pool();
+    if (!pool.includes(this.queued)) this.queued = pool[Math.floor(this.rand() * pool.length)];
+    return this.queued;
+  }
+  // carry on after a refresh: this song, and the ones that played before it
+  restore(i, before = []) {
+    this.current = i;
+    this.history = before.slice();
+    this.played = new Set([...before, i]);
   }
   start(i) {
     if (this.current >= 0 && this.current !== i) this.history.push(this.current);
@@ -42,13 +86,11 @@ export class Playlist {
     if (this.current < 0) return this.start(mode === 'shuffle' ? Math.floor(this.rand() * n) : 0);
     if (mode === 'one' && ended) return this.current;                    // repeat this song (skipping still moves on)
     if (mode === 'shuffle') {
-      let pool = [];
-      for (let i = 0; i < n; i++) if (!this.played.has(i)) pool.push(i);
-      if (!pool.length) {                                                 // the round is over: a new round
-        this.played.clear();
-        for (let i = 0; i < n; i++) if (i !== this.current || n === 1) pool.push(i);   // never the same song twice in a row
-      }
-      return this.start(pool[Math.floor(this.rand() * pool.length)]);
+      const pool = this.pool();
+      const i = pool.includes(this.queued) ? this.queued : pool[Math.floor(this.rand() * pool.length)];
+      if (this.played.size >= n) this.played.clear();                     // the round is over: a new round
+      this.queued = -1;
+      return this.start(i);
     }
     return this.start((this.current + 1) % n);
   }
@@ -97,15 +139,15 @@ async function idbDo(mode, fn) {
 const saveHandle = h => idbDo('readwrite', s => s.put(h, 'folder')).catch(() => {});
 const loadHandle = () => idbDo('readonly', s => s.get('folder')).catch(() => null);
 
-async function scanDir(dir, out, depth = 0, path = '') {
+async function scanDir(dir, out, onFound, depth = 0, path = '') {
   if (depth > MAX_DEPTH || out.length >= MAX_TRACKS) return;
   const entries = [];
   for await (const e of dir.values()) entries.push(e);
   entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   for (const e of entries) {
     if (out.length >= MAX_TRACKS) return;
-    if (e.kind === 'file' && AUDIO_EXT.test(e.name)) out.push({ name: trackName(e.name), path: path + e.name, handle: e });
-    else if (e.kind === 'directory') await scanDir(e, out, depth + 1, path + e.name + '/');
+    if (e.kind === 'file' && AUDIO_EXT.test(e.name)) { out.push({ name: trackName(e.name), path: path + e.name, handle: e }); onFound(out.length); }
+    else if (e.kind === 'directory') await scanDir(e, out, onFound, depth + 1, path + e.name + '/');
   }
 }
 
@@ -113,13 +155,21 @@ export const Music = {
   tracks: [],                 // [{ name, path, file? , handle? }]
   list: new Playlist(),
   folder: '',                 // the folder's name, for the "24 songs from Gaming" line
-  state: 'none',              // 'none' | 'ready' | 'allow' (Chrome remembered the folder but wants a click) | 'again' (pick it again)
+  state: 'none',              // 'none' | 'loading' (reading the folder) | 'ready' | 'allow' (Chrome remembered the folder but wants a click) | 'again' (pick it again)
   audio: null,
   handle: null,
   url: null,
   fails: 0,
   dir: 1,                     // which way the last skip went, so a file that can't play is passed in the same direction
   loads: 0,                   // counts play() calls: only the newest one may start its song
+  scans: 0,                   // the same for reading folders
+  found: 0,                   // songs found so far while a folder is being read
+  pendingAt: null,            // seconds into the song where it will start, until the audio has got there (then null)
+  from: 0,                    // where in the song listening started (not 0 after a refresh)
+  savedT: 0,
+  gain: 1,                    // the factor for the song playing now (loudness.js)
+  fade: 0,                    // timer while the factor is moving
+  job: Promise.resolve(),     // songs are measured one after the other
   listeners: [],
 
   canPickFolder() { return typeof globalThis.showDirectoryPicker === 'function'; },
@@ -133,7 +183,7 @@ export const Music = {
     if (this.audio || typeof Audio === 'undefined') return this.audio;
     const a = this.audio = new Audio();
     a.preload = 'auto';
-    a.volume = this.settings().vol;
+    this.applyVol();
     a.onended = () => { this.dir = 1; this.play(this.list.next(this.settings().mode, true)); };
     a.onerror = () => {                         // a file the browser can't play: skip it (and stop if none play)
       if (++this.fails >= Math.min(this.tracks.length, 8)) { this.fails = 0; this.emit(); return; }
@@ -141,7 +191,18 @@ export const Music = {
       this.play(this.dir < 0 ? this.list.prev(mode) : this.list.next(mode));
     };
     a.onplaying = () => { this.fails = 0; this.emit(); };
-    a.onpause = () => this.emit();
+    a.onpause = () => { this.remember(); this.emit(); };
+    a.onloadedmetadata = () => {                // go to where the song was before a refresh
+      const at = this.pendingAt || 0;
+      this.from = at > 0 && !(at > a.duration - 2) ? at : 0;
+      if (this.from) a.currentTime = this.from;
+      this.pendingAt = null;
+    };
+    a.ontimeupdate = () => {
+      if (this.pendingAt === null) this.from = Math.min(this.from, a.currentTime);
+      if (Math.abs(Date.now() - this.savedT) > 2000) this.remember();
+    };
+    if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.remember());
     this.wireMediaKeys();
     return a;
   },
@@ -168,6 +229,59 @@ export const Music = {
         ms.metadata = title ? new MediaMetadata({ title, artist: this.folder, album: 'Skybreak Protocol' }) : null;
       }
     } catch {}
+  },
+
+  // the volume: the player's times the song's factor. (It can't go over 1, so near 100 % a very quiet song stays quieter.)
+  applyVol() { if (this.audio) this.audio.volume = Math.max(0, Math.min(1, this.settings().vol * this.gain)); },
+  setGain(to, smooth = false) {
+    clearInterval(this.fade);
+    if (!smooth || !this.playing()) { this.gain = to; this.applyVol(); return; }
+    let left = 20;                              // a song measured while it already plays: slide there within a second
+    const k = (to / this.gain) ** (1 / left);
+    this.fade = setInterval(() => {
+      this.gain = --left > 0 ? this.gain * k : to;
+      this.applyVol();
+      if (left <= 0) clearInterval(this.fade);
+    }, 50);
+  },
+  // Set the factor for the song that starts (measured before: at once; otherwise a typical one until it is measured),
+  // then measure the song that comes next, so that one starts right.
+  level(file, load) {
+    if (!canMeasure()) return;
+    const mine = () => load === this.loads;
+    this.setGain(gainFor(known(file)));
+    this.job = this.job.then(async () => {
+      if (!mine()) return;
+      if (known(file) === null) {
+        const l = await measure(file, mine);
+        if (l !== null) { keep(file, l); if (mine()) this.setGain(gainFor(l), true); }
+      }
+      const t = mine() && this.tracks[this.list.peek(this.settings().mode)];
+      if (!t) return;
+      const next = t.file || await t.handle.getFile();
+      if (known(next) !== null) return;
+      const l = await measure(next, mine);
+      if (l !== null) keep(next, l);
+    }).catch(() => {});
+  },
+
+  // which song, and how far in, for after a refresh
+  position() { return this.pendingAt !== null ? this.pendingAt : this.audio ? this.audio.currentTime || 0 : 0; },
+  remember() {
+    const t = this.tracks[this.list.current];
+    if (!t) return;
+    this.savedT = Date.now();
+    const before = this.list.history.slice(-KEEP_BEFORE).map(i => this.tracks[i].path);
+    try { localStorage.setItem(NOW_KEY, JSON.stringify({ folder: this.folder, path: t.path, at: Math.round(this.position() * 10) / 10, before })); } catch {}
+  },
+  recall() {
+    let o = null;
+    try { o = JSON.parse(localStorage.getItem(NOW_KEY)); } catch {}
+    if (!o || o.folder !== this.folder) return null;
+    const where = new Map(this.tracks.map((t, i) => [t.path, i]));
+    if (!where.has(o.path)) return null;         // another folder, or the song is gone
+    const before = (Array.isArray(o.before) ? o.before : []).filter(p => where.has(p)).map(p => where.get(p));
+    return { i: where.get(o.path), at: Number.isFinite(o.at) && o.at > 0 ? o.at : 0, before };
   },
 
   // on load: the folder Chrome remembered, if any
@@ -199,8 +313,15 @@ export const Music = {
     return true;
   },
   async useHandle(h, autoplay) {
-    const out = [];
-    try { await scanDir(h, out); } catch { this.state = 'allow'; this.emit(); return; }
+    const out = [], scan = ++this.scans;
+    let shown = Date.now();
+    this.state = 'loading'; this.found = 0; this.emit();
+    const onFound = n => {                      // a big folder takes a while: show that it is being read
+      if (scan !== this.scans || Date.now() - shown < 200) return;
+      shown = Date.now(); this.found = n; this.emit();
+    };
+    try { await scanDir(h, out, onFound); } catch { if (scan === this.scans) { this.state = 'allow'; this.emit(); } return; }
+    if (scan !== this.scans) return;            // another folder was picked meanwhile
     this.load(out, h.name, autoplay);
   },
   // songs from the file input (a folder in Safari / Firefox, or songs picked on a phone)
@@ -212,21 +333,34 @@ export const Music = {
     this.load(list.slice(0, MAX_TRACKS).map(f => ({ name: trackName(f.name), path: f.webkitRelativePath || f.name, file: f })), top, true);
   },
   load(tracks, folder, autoplay) {
+    this.scans++;
     this.stop();
     this.tracks = tracks;
     this.folder = folder || '';
     this.list.reset(tracks.length);
     this.state = tracks.length ? 'ready' : 'none';
+    this.pendingAt = null;
+    const back = this.recall();
+    if (back) { this.list.restore(back.i, back.before); this.pendingAt = back.at; }
     if (tracks.length) { this.settings().had = true; Save.write(); }
     this.emit();
-    if (tracks.length && autoplay) this.play(this.list.next(this.settings().mode));
+    if (!tracks.length || !autoplay) return;    // (paused before the refresh: the same song is ready, still paused)
+    if (back) this.play(back.i, back.at); else this.play(this.list.next(this.settings().mode));
+  },
+  // a song picked from the list
+  playAt(i) {
+    if (!this.tracks[i]) return;
+    this.dir = 1;
+    this.play(this.list.start(i));
   },
 
-  async play(i) {
+  async play(i, at = 0) {
     const t = this.tracks[i];
     const a = this.ensureAudio();
     if (!t || !a) return;
     const load = ++this.loads;
+    this.pendingAt = at;
+    this.remember();
     let file = t.file;
     if (!file && t.handle) { try { file = await t.handle.getFile(); } catch { file = null; } }
     if (load !== this.loads) return;            // skipped again while this file was being opened
@@ -234,6 +368,7 @@ export const Music = {
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = URL.createObjectURL(file);
     a.src = this.url;
+    this.level(file, load);
     a.loop = this.settings().mode === 'one';
     this.setPlaying(true);
     try { await a.play(); } catch { if (load === this.loads) this.waitForInput(); }    // no click yet (autoplay rules): start on the first input
@@ -242,7 +377,9 @@ export const Music = {
   waitForInput() {
     if (this.waiting || typeof addEventListener !== 'function') return;
     this.waiting = true;
-    const go = () => {
+    const go = e => {
+      // (the music's own buttons start or change the song themselves; starting it here first made Play pause it again)
+      if (e && e.target && e.target.closest && e.target.closest('#hgMusicPrev,#hgMusicPlay,#hgMusicNext,#hgMusicList,#pmPrev,#pmPlay,#pmNext')) return;
       this.waiting = false;
       for (const ev of ['pointerdown', 'keydown', 'touchend']) removeEventListener(ev, go, true);
       if (this.settings().playing && this.audio && this.audio.paused) this.audio.play().catch(() => {});
@@ -254,6 +391,7 @@ export const Music = {
     if (!this.tracks.length) return;
     const a = this.ensureAudio();
     if (this.list.current < 0) { this.play(this.list.next(this.settings().mode)); return; }
+    if (!this.url) { this.play(this.list.current, this.position()); return; }   // after a refresh, paused: not opened yet
     if (a.paused) { this.setPlaying(true); a.play().catch(() => this.waitForInput()); }
     else { this.setPlaying(false); a.pause(); }
     this.emit();
@@ -261,7 +399,8 @@ export const Music = {
   next() { if (this.tracks.length) { this.dir = 1; this.play(this.list.next(this.settings().mode)); } },
   prev() {
     if (!this.tracks.length) return;
-    if (this.audio && this.audio.currentTime > 3) { this.audio.currentTime = 0; return; }   // like any player: restart first
+    // like any player: more than 3 s into a song, start it again first (3 s of listening: not right after a refresh)
+    if (this.audio && this.url && this.pendingAt === null && this.audio.currentTime - this.from > 3) { this.audio.currentTime = 0; this.from = 0; return; }
     this.dir = -1;
     this.play(this.list.prev(this.settings().mode));
   },
@@ -279,7 +418,7 @@ export const Music = {
   setVol(v) {
     v = Math.max(0, Math.min(1, Number(v) || 0));
     this.settings().vol = v; Save.commit();
-    if (this.audio) this.audio.volume = v;
+    this.applyVol();
     this.emit();
   },
 };

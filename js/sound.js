@@ -4,7 +4,7 @@
 
 import { Save } from './save.js';
 
-const VOL = 0.55;                 // master volume
+const VOL = 0.55;                 // master volume at 100 %
 let ctx = null, master = null, noise = null, eng = null, nextWarn = 0;
 
 export const Sound = {
@@ -12,9 +12,19 @@ export const Sound = {
   toggle() {
     Save.data.sound = !this.on();
     Save.write();
-    if (master) master.gain.setTargetAtTime(this.on() ? VOL : 0, ctx.currentTime, 0.02);
+    this.applyVol();
     return this.on();
   },
+  // the player's volume for the game's sounds, 0..1 (the pause menu's slider); moving it also turns muted sound on
+  vol() { const v = Save.data.soundVol; return Number.isFinite(v) ? v : 1; },
+  setVol(v) {
+    Save.data.soundVol = Math.max(0, Math.min(1, Number(v) || 0));
+    Save.data.sound = true;
+    Save.commit();
+    this.applyVol();
+  },
+  level() { return this.on() ? VOL * this.vol() : 0; },
+  applyVol() { if (master) master.gain.setTargetAtTime(this.level(), ctx.currentTime, 0.02); },
   // call from a user input (click / tap / key): creates the audio the first time, wakes it up after that
   unlock() {
     if (!ctx) {
@@ -22,7 +32,7 @@ export const Sound = {
       if (!AC) return;
       try { ctx = new AC(); } catch { ctx = null; return; }
       master = ctx.createGain();
-      master.gain.value = this.on() ? VOL : 0;
+      master.gain.value = this.level();
       master.connect(ctx.destination);
       noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noise.getChannelData(0);

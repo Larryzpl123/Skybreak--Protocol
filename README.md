@@ -186,12 +186,19 @@ Watch for the **PULL UP** warning.
 - **Sound** is made in the browser (nothing to download): engine, cannon, missiles, explosions, hits, power-ups,
   and a beep when a missile is homing on you in Versus. It starts with your first click or key press (browsers
   require that). The 🔊/🔇 icon in the hangar's top bar turns it on and off, and the pause screen also has
-  **Sound: ON/OFF**.
-- **Music:** the 🎵 button in the hangar's top bar picks a local folder of mp3s (or just a few tracks). Three modes:
+  **Sound: ON/OFF** and a volume slider for the sound effects.
+- **Music:** the 🎵 button in the hangar's top bar picks a local folder of songs (or just a few tracks; mp3, m4a, wav,
+  ogg, flac, and the sound of mp4 videos). Three modes:
   repeat one, play in order, and shuffle (a round without repeats). The pause screen has previous / play / next,
   and the track name shows on screen while you fly. In order, previous and next go round: from the first track back to
   the last, and from the last on to the first. More than 3 seconds into a track, previous starts it again first. The
   next / previous / play keys on a keyboard, headset or speaker work too.
+  - **Search** by song or folder name in the Music window; click a song to play it.
+  - **After a refresh** the same song goes on where it was (browsers that can't remember the folder ask for it again
+    first). Only this browser remembers which song.
+  - **Even loudness:** each song is measured once in the background and its volume adjusted, so quiet and loud songs
+    come out about the same. The music volume is in the Music window and on the pause screen. Near 100 % there is no
+    room left to raise quiet songs, and tracks over 12 minutes are only measured if they are mp3s.
 - **Graphics: Auto / High / Low** in the hangar. High adds a gradient sky, clouds, the sun, smoke from explosions
   and longer missile trails. Auto uses High, measures the frame rate a few seconds into a flight, and switches
   this device to Low if it runs under 45 fps or stutters. The pause screen shows the frame rate and what Auto
@@ -394,6 +401,7 @@ js/weapons.js     cannon, railgun, missiles, blades, enemy fire
 js/effects.js     explosions, missile trails, muzzle flashes
 js/sound.js       all sound (Web Audio, generated in the browser)
 js/music.js       background music player (local files, playlists, next/prev, media keys)
+js/loudness.js    measures how loud a song is, to even them out
 js/gamepad.js     game controllers
 js/sky.js         gradient sky, clouds and sun (high graphics)
 js/quality.js     graphics setting and the frame-rate check

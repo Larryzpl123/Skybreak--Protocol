@@ -40,6 +40,7 @@ const blank = () => ({
   planeTests: {},         // AI Test results by plane layout { key: { v, wave, waveGrade, share, duelGrade, at } }, at most MAX_TESTS
   quality: 'auto',        // graphics: 'auto' | 'high' | 'low' (quality.js)
   sound: true,            // sound on / off (sound.js)
+  soundVol: 1,            // the game's sounds, 0..1 (music has its own volume)
   qualityAuto: null,      // what Auto settled on for this device: null (not measured too slow yet) | 'low'
   theme: null,            // hangar look: null = follow the system, 'light' | 'dark' = picked with the sun / moon button
   music: { mode: 'shuffle', vol: 0.6, playing: false, had: false },   // music.js (the songs themselves are never saved)
@@ -94,6 +95,7 @@ function sanitize(o) {
   d.ladderLevel = num(o.ladderLevel);
   d.quality = ['high', 'low'].includes(o.quality) ? o.quality : 'auto';
   d.sound = o.sound !== false;
+  d.soundVol = Number.isFinite(o.soundVol) ? Math.max(0, Math.min(1, o.soundVol)) : 1;
   d.qualityAuto = o.qualityAuto === 'low' ? 'low' : null;
   d.theme = o.theme === 'light' || o.theme === 'dark' ? o.theme : null;
   if (o.music && typeof o.music === 'object') {

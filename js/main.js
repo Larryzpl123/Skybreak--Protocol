@@ -204,7 +204,8 @@ function readInput() {
 
 /* ---------- Game controller (gamepad.js): read once per frame, before everything else ---------- */
 const pad = new Gamepads();
-const PAUSE_BTNS = ['pauseResume', 'pauseRestart', 'pauseEnd', 'pauseHangar', 'pauseSound', 'pausePad', 'pmPrev', 'pmPlay', 'pmNext'];
+const PAUSE_BTNS = ['pauseResume', 'pauseRestart', 'pauseEnd', 'pauseHangar', 'pauseSound', 'pausePad', 'pauseSfx', 'pmVol', 'pmPrev', 'pmPlay', 'pmNext'];
+const SLIDERS = ['pauseSfx', 'pmVol'];
 const OVER_BTNS = ['overR', 'overN', 'overH'];
 let padMenu = null, padPick = 0, padMenuT = 0, padWas = false, padUsedT = -1e9;
 function updatePad() {
@@ -238,11 +239,17 @@ function updatePad() {
   }
   const shown = menu.filter(id => $(id).style.display !== 'none' && (!id.startsWith('pm') || $('pauseMusic').classList.contains('show')));
   if (!shown.length) return;
+  const slider = SLIDERS.includes(shown[padPick]) ? $(shown[padPick]) : null;
+  if (slider && pad.nav && pad.side) {                // left / right on a volume: 10 % a step
+    slider.value = Math.max(0, Math.min(100, +slider.value + pad.nav * 10));
+    slider.oninput(); if (slider.onchange) slider.onchange();
+    pad.nav = 0;
+  }
   padPick = ((padPick + pad.nav) % shown.length + shown.length) % shown.length;
   for (const id of menu) $(id).classList.toggle('padPick', id === shown[padPick]);
   if (paused && (pad.hit(BTN.B) || pad.hit(BTN.START))) { pad.swallow(); resumeGame(); return; }
   // results: the first 0.8 s don't count, so a thumb still firing doesn't start the next run by accident
-  if (pad.hit(BTN.A) && (paused || performance.now() - padMenuT > 800)) { pad.swallow(); $(shown[padPick]).onclick(); }
+  if (pad.hit(BTN.A) && (paused || performance.now() - padMenuT > 800)) { pad.swallow(); const b = $(shown[padPick]); if (b.onclick) b.onclick(); }
 }
 // the pause menu's "which way is up" button, only with a controller
 function renderPausePad() {
@@ -714,6 +721,7 @@ function showPauseMenu() {
     : testFlight ? 'Test flight' : 'Training';
   $('pausePerf').textContent = Quality.readout();
   $('pauseSound').textContent = `Sound: ${Sound.on() ? 'ON' : 'OFF'}`;
+  $('pauseSfx').value = Math.round((Sound.on() ? Sound.vol() : 0) * 100);
   renderPauseMusic();
   renderPausePad();
   $('pauseNote').textContent = ladder.active ? 'Restart starts this level over. End run goes back to the hangar (your ladder progress is kept).'
@@ -1376,12 +1384,19 @@ started = true;
 onViewChange();
 document.getElementById('pauseResume').onclick = () => resumeGame();
 document.getElementById('pausePad').onclick = () => { Save.data.controls.padInvertY = !Save.data.controls.padInvertY; Save.write(); renderPausePad(); };
-document.getElementById('pauseSound').onclick = () => { Sound.toggle(); document.getElementById('pauseSound').textContent = `Sound: ${Sound.on() ? 'ON' : 'OFF'}`; hangar.refreshSound(); };
+function renderPauseSound() { document.getElementById('pauseSound').textContent = `Sound: ${Sound.on() ? 'ON' : 'OFF'}`; hangar.refreshSound(); }
+document.getElementById('pauseSound').onclick = () => { Sound.toggle(); document.getElementById('pauseSfx').value = Math.round((Sound.on() ? Sound.vol() : 0) * 100); renderPauseSound(); };
+// the volumes: the game's sounds (a cannon shot on letting go, to hear how loud it is now) and the music
+document.getElementById('pauseSfx').oninput = () => { Sound.setVol(document.getElementById('pauseSfx').value / 100); renderPauseSound(); };
+document.getElementById('pauseSfx').onchange = () => Sound.shot();
+document.getElementById('pmVol').oninput = () => Music.setVol(document.getElementById('pmVol').value / 100);
 
 /* ---------- Music (music.js): a row in the pause menu, and the song's name for a moment when a new one starts ---------- */
 function renderPauseMusic() {
   const $ = id => document.getElementById(id);
   $('pauseMusic').classList.toggle('show', Music.tracks.length > 0);
+  $('pmVolRow').style.display = Music.tracks.length > 0 ? '' : 'none';
+  $('pmVol').value = Math.round(Music.settings().vol * 100);
   $('pmName').textContent = Music.nowName() ? '\u266a ' + Music.nowName() : '\u266a';
   $('pmPlay').textContent = Music.playing() ? '\u23f8' : '\u25b6';
 }

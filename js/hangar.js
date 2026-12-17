@@ -21,7 +21,7 @@ import { BIOMES, BIOME_KEYS } from './terrain.js';
 import { mapForDay, randomMap, mapLabel, dayString } from './maps.js';
 import { testPlane, duelSeries, sliced, mulberry32, planeKey, TEST_VERSION, GRADES } from './planetest.js';
 import { PRESET_TESTS } from './presettests.js';
-import { Music } from './music.js';
+import { Music, searchTracks, trackFolder, MAX_TRACKS } from './music.js';
 
 const MUSIC_MODE_BTN = { hgMusicOne: 'one', hgMusicOrder: 'order', hgMusicShuffle: 'shuffle' };   // the Music window's mode buttons
 
@@ -675,7 +675,7 @@ export class Hangar {
 
   /* ---------- Music (music.js): the player's own songs ---------- */
   wireMusic() {
-    this.$('hgMusicBtn').onclick = () => { this.$('hgMusicBox').style.display = 'block'; this.renderMusic(); };
+    this.$('hgMusicBtn').onclick = () => { this.$('hgMusicBox').style.display = 'block'; this.renderMusic(); this.showCurrentSong(); };
     this.$('hgMusicClose').onclick = () => { this.$('hgMusicBox').style.display = 'none'; };
     // Chrome / Edge pick a real folder; other browsers use the folder input (must be clicked inside the click itself)
     this.$('hgMusicPick').onclick = () => { if (Music.canPickFolder()) Music.pickFolder(); else this.$('hgMusicDir').click(); };
@@ -689,14 +689,43 @@ export class Hangar {
     this.$('hgMusicNext').onclick = () => Music.next();
     for (const [id, mode] of Object.entries(MUSIC_MODE_BTN)) this.$(id).onclick = () => Music.setMode(mode);
     this.$('hgMusicVol').oninput = () => Music.setVol(this.$('hgMusicVol').value / 100);
+    const find = this.$('hgMusicFind');
+    find.oninput = () => { this.renderSongs(); this.$('hgMusicList').scrollTop = 0; };
+    find.onkeydown = e => {                              // Enter: play the first match (not while an IME is still composing)
+      if (e.key !== 'Enter' || e.isComposing || !find.value.trim()) return;
+      const hits = searchTracks(Music.tracks, find.value);
+      if (hits.length) Music.playAt(hits[0]);
+    };
+    this.$('hgMusicList').onclick = e => { const b = e.target.closest('[data-i]'); if (b) Music.playAt(+b.dataset.i); };
     Music.onChange(() => this.renderMusic());
+  }
+  // the song list, filtered by the search box. Redrawn only when the songs, the search or the current song changed.
+  renderSongs() {
+    const n = Music.tracks.length, list = this.$('hgMusicList');
+    this.$('hgMusicFind').style.display = list.style.display = n ? '' : 'none';
+    if (!n || this.$('hgMusicBox').style.display !== 'block') return;
+    const q = this.$('hgMusicFind').value || '', cur = Music.list.current;
+    const was = this.songsShown;
+    if (was && was.tracks === Music.tracks && was.q === q && was.cur === cur) return;
+    this.songsShown = { tracks: Music.tracks, q, cur };
+    const SHOW = 1000, hits = searchTracks(Music.tracks, q), top = list.scrollTop;
+    list.innerHTML = hits.slice(0, SHOW).map(i => {
+      const t = Music.tracks[i], dir = trackFolder(t);
+      return `<button class="mSong${i === cur ? ' on' : ''}" data-i="${i}"><span>${esc(t.name)}</span>${dir ? `<small>${esc(dir)}</small>` : ''}</button>`;
+    }).join('') + (hits.length > SHOW ? `<div class="mMore">${hits.length - SHOW} more: search to find them</div>` : hits.length ? '' : '<div class="mMore">No song with that name.</div>');
+    list.scrollTop = top;
+  }
+  showCurrentSong() {
+    const list = this.$('hgMusicList'), b = list.querySelector('.mSong.on');
+    if (b) list.scrollTop = b.offsetTop - list.clientHeight / 2 || 0;
   }
   renderMusic() {
     const s = Music.settings(), n = Music.tracks.length;
-    const status = Music.state === 'ready' ? `${n} song${n === 1 ? '' : 's'}${Music.folder ? ` from "${Music.folder}"` : ''}`
+    const status = Music.state === 'ready' ? `${n >= MAX_TRACKS ? 'The first ' : ''}${n} song${n === 1 ? '' : 's'}${Music.folder ? ` from "${Music.folder}"` : ''}`
+      : Music.state === 'loading' ? `Reading your folder... ${Music.found || ''}`
       : Music.state === 'allow' ? `Your folder "${Music.folder}" is remembered: press Allow to play it again.`
       : Music.state === 'again' ? 'This browser can\'t remember a folder: choose it again.'
-      : 'No songs yet. Choose a folder of music (mp3, m4a, wav, ogg, flac).';
+      : 'No songs yet. Choose a folder of music (mp3, m4a, mp4, wav, ogg, flac).';
     this.$('hgMusicStatus').textContent = status;
     this.$('hgMusicAllow').style.display = Music.state === 'allow' ? '' : 'none';
     if (Music.state === 'allow') this.$('hgMusicAllow').textContent = `Allow "${Music.folder}"`;
@@ -705,6 +734,7 @@ export class Hangar {
     for (const id of ['hgMusicPrev', 'hgMusicPlay', 'hgMusicNext']) this.$(id).disabled = !n;
     for (const [id, mode] of Object.entries(MUSIC_MODE_BTN)) this.$(id).classList.toggle('on', mode === s.mode);
     if (document.activeElement !== this.$('hgMusicVol')) this.$('hgMusicVol').value = Math.round(s.vol * 100);
+    this.renderSongs();
     this.$('hgMusicBtn').classList.toggle('on', Music.playing());
     this.$('hgMusicBtn').title = Music.playing() ? `Playing: ${Music.nowName()}` : 'Music: play your own songs';
   }
