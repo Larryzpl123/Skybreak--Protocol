@@ -706,14 +706,22 @@ export class Hangar {
     if (!n || this.$('hgMusicBox').style.display !== 'block') return;
     const q = this.$('hgMusicFind').value || '', cur = Music.list.current;
     const was = this.songsShown;
-    if (was && was.tracks === Music.tracks && was.q === q && was.cur === cur) return;
-    this.songsShown = { tracks: Music.tracks, q, cur };
+    if (was && was.tracks === Music.tracks && was.q === q && was.cur === cur && was.silent === Music.silent) return;
+    this.songsShown = { tracks: Music.tracks, q, cur, silent: Music.silent };
     const SHOW = 1000, hits = searchTracks(Music.tracks, q), top = list.scrollTop;
     list.innerHTML = hits.slice(0, SHOW).map(i => {
       const t = Music.tracks[i], dir = trackFolder(t);
-      return `<button class="mSong${i === cur ? ' on' : ''}" data-i="${i}"><span>${esc(t.name)}</span>${dir ? `<small>${esc(dir)}</small>` : ''}</button>`;
+      return `<button class="mSong${i === cur ? ' on' : ''}${t.silent ? ' mute' : ''}" data-i="${i}"><span>${esc(t.name)}</span>${t.silent ? '<small>no sound</small>' : ''}${dir ? `<small>${esc(dir)}</small>` : ''}</button>`;
     }).join('') + (hits.length > SHOW ? `<div class="mMore">${hits.length - SHOW} more: search to find them</div>` : hits.length ? '' : '<div class="mMore">No song with that name.</div>');
     list.scrollTop = top;
+  }
+  // a short message about the music: in its window when that is open (the window covers the toast), else as a toast
+  musicNote(text) {
+    if (this.$('hgMusicBox').style.display !== 'block') { this.toast(text, false, 4000); return; }
+    const el = this.$('hgMusicNote');
+    el.textContent = text;
+    clearTimeout(this._noteT);
+    this._noteT = setTimeout(() => { el.textContent = ''; }, 6000);
   }
   showCurrentSong() {
     const list = this.$('hgMusicList'), b = list.querySelector('.mSong.on');
@@ -1388,13 +1396,13 @@ export class Hangar {
         : '&#128190; Progress is saved in this browser';
   }
 
-  toast(msg, good = false) {
+  toast(msg, good = false, ms = 1600) {
     const t = this.$('hgToast');
     t.textContent = msg;
     t.style.background = good ? 'rgba(102,255,204,.9)' : 'rgba(255,106,90,.9)';
     t.style.color = good ? '#06221a' : '#fff';
     t.style.opacity = '1';
     clearTimeout(this._toastT);
-    this._toastT = setTimeout(() => { t.style.opacity = '0'; }, 1600);
+    this._toastT = setTimeout(() => { t.style.opacity = '0'; }, ms);
   }
 }

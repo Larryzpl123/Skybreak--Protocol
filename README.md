@@ -193,6 +193,8 @@ Watch for the **PULL UP** warning.
   and the track name shows on screen while you fly. In order, previous and next go round: from the first track back to
   the last, and from the last on to the first. More than 3 seconds into a track, previous starts it again first. The
   next / previous / play keys on a keyboard, headset or speaker work too.
+  - A file without any sound (some downloaders save only a video's picture) is skipped, with a short message, and
+    marked "no sound" in the list.
   - **Search** by song or folder name in the Music window; click a song to play it.
   - **After a refresh** the same song goes on where it was (browsers that can't remember the folder ask for it again
     first). Only this browser remembers which song.

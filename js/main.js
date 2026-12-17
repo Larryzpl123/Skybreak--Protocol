@@ -1407,15 +1407,24 @@ let lastSong = -1, songTimer = 0;
 Music.onChange(() => {
   renderPauseMusic();
   const i = Music.playing() ? Music.list.current : -1;
-  if (i >= 0 && i !== lastSong && !hangar.active) {
-    const tag = document.getElementById('nowPlaying');
-    tag.textContent = '\u266a ' + Music.nowName();
-    tag.classList.add('show');
-    clearTimeout(songTimer);
-    songTimer = setTimeout(() => tag.classList.remove('show'), 4000);
-  }
+  if (i >= 0 && i !== lastSong && !hangar.active) songTag('\u266a ' + Music.nowName() + skipNote);
+  if (i >= 0) skipNote = '';
   if (i >= 0) lastSong = i;
 });
+function songTag(text) {
+  const tag = document.getElementById('nowPlaying');
+  tag.textContent = text;
+  tag.classList.add('show');
+  clearTimeout(songTimer);
+  songTimer = setTimeout(() => tag.classList.remove('show'), 4000);
+}
+// a file without sound was skipped: say so, in flight together with the name of the song that plays instead
+let skipNote = '';
+Music.onSkip = text => {
+  if (hangar.active) { hangar.musicNote(text); return; }
+  skipNote = ` \u00b7 ${text}`;
+  songTag(text);
+};
 Music.init();
 document.getElementById('pauseRestart').onclick = () => confirmClick('pauseRestart', pauseRestart);
 document.getElementById('pauseEnd').onclick = () => confirmClick('pauseEnd', pauseEnd);

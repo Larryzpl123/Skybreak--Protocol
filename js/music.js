@@ -43,6 +43,28 @@ export function searchTracks(tracks, q) {
 // the folders a song is in, inside the chosen one ("" at the top)
 export const trackFolder = t => String(t.path || '').split('/').slice(t.file && t.path.includes('/') ? 1 : 0, -1).join(' / ');
 
+// Does an mp4 / m4a have a sound track at all? Some downloaders save only the picture: the browser then "plays" it in
+// silence. Walks the file's boxes to its table of contents (moov) and looks for a track of the sound kind.
+// (Anything it can't read counts as yes: then the browser decides.)
+export async function hasSound(file) {
+  if (!/\.(mp4|m4a)$/i.test(file.name || '') || !file.slice) return true;
+  try {
+    for (let at = 0, n = 0; at + 8 <= file.size && n < 200; n++) {
+      const head = new DataView(await file.slice(at, at + 16).arrayBuffer());
+      let size = head.getUint32(0);
+      if (size === 1) size = Number(head.getBigUint64(8));
+      if (size === 0) size = file.size - at;             // (the last box may leave its size out)
+      if (size < 8) return true;
+      if (head.getUint32(4) === 0x6d6f6f76) {            // 'moov'
+        const text = new TextDecoder('latin1').decode(await file.slice(at, at + size).arrayBuffer());
+        return !/hdlr/.test(text) || /hdlr[\s\S]{8}soun/.test(text);
+      }
+      at += size;
+    }
+  } catch {}
+  return true;
+}
+
 // Which song comes next. Pure (no audio, no DOM), so it can be tested on its own.
 export class Playlist {
   constructor(count = 0, rand = Math.random) { this.rand = rand; this.reset(count); }
@@ -160,6 +182,9 @@ export const Music = {
   handle: null,
   url: null,
   fails: 0,
+  silent: 0,                  // how many songs turned out to have no sound (track.silent)
+  picked: null,               // the song picked from the list by hand
+  onSkip: null,               // main.js shows the "has no sound" message
   dir: 1,                     // which way the last skip went, so a file that can't play is passed in the same direction
   loads: 0,                   // counts play() calls: only the newest one may start its song
   scans: 0,                   // the same for reading folders
@@ -187,8 +212,7 @@ export const Music = {
     a.onended = () => { this.dir = 1; this.play(this.list.next(this.settings().mode, true)); };
     a.onerror = () => {                         // a file the browser can't play: skip it (and stop if none play)
       if (++this.fails >= Math.min(this.tracks.length, 8)) { this.fails = 0; this.emit(); return; }
-      const mode = this.settings().mode === 'one' ? 'order' : this.settings().mode;
-      this.play(this.dir < 0 ? this.list.prev(mode) : this.list.next(mode));
+      this.goOn();
     };
     a.onplaying = () => { this.fails = 0; this.emit(); };
     a.onpause = () => { this.remember(); this.emit(); };
@@ -201,10 +225,30 @@ export const Music = {
     a.ontimeupdate = () => {
       if (this.pendingAt === null) this.from = Math.min(this.from, a.currentTime);
       if (Math.abs(Date.now() - this.savedT) > 2000) this.remember();
+      // a sound track in a format this browser can't decode (AC-3, ALAC...) also "plays" in silence; Chrome and Safari
+      // say how much sound they decoded
+      const t = this.tracks[this.list.current];
+      if (t && this.pendingAt === null && a.currentTime - this.from > 2 && a.webkitAudioDecodedByteCount === 0 && /\.(mp4|m4a|webm)$/i.test(t.path)) this.skipSilent(t);
     };
     if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.remember());
     this.wireMediaKeys();
     return a;
+  },
+
+  // on past a file that can't play, the way the last skip went
+  goOn() {
+    const mode = this.settings().mode === 'one' ? 'order' : this.settings().mode;
+    this.play(this.dir < 0 ? this.list.prev(mode) : this.list.next(mode));
+  },
+  // a file without sound: say so (once, or again when it was picked by hand), mark it in the list, and go on
+  skipSilent(t) {
+    if (!t.silent || this.picked === t) { if (this.onSkip) this.onSkip(`"${t.name}" has no sound: skipped`); }
+    if (!t.silent) { t.silent = true; this.silent++; }
+    this.picked = null;
+    if (++this.fails >= this.tracks.length * 2) {       // nothing in the folder has sound: stop
+      this.fails = 0; this.stop(); this.setPlaying(false); this.emit(); return;
+    }
+    this.goOn();
   },
 
   // next / previous / play / pause from a keyboard, headset, speaker or the system's player. Without these handlers the
@@ -351,6 +395,7 @@ export const Music = {
   playAt(i) {
     if (!this.tracks[i]) return;
     this.dir = 1;
+    this.picked = this.tracks[i];
     this.play(this.list.start(i));
   },
 
@@ -365,6 +410,10 @@ export const Music = {
     if (!file && t.handle) { try { file = await t.handle.getFile(); } catch { file = null; } }
     if (load !== this.loads) return;            // skipped again while this file was being opened
     if (!file) { a.onerror && a.onerror(); return; }
+    const sound = !t.silent && await hasSound(file);
+    if (load !== this.loads) return;
+    if (!sound) { this.skipSilent(t); return; }
+    this.picked = null;
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = URL.createObjectURL(file);
     a.src = this.url;
