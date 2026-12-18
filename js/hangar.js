@@ -678,14 +678,16 @@ export class Hangar {
     this.$('hgMusicBtn').onclick = () => { this.$('hgMusicBox').style.display = 'block'; this.renderMusic(); this.showCurrentSong(); };
     this.$('hgMusicClose').onclick = () => { this.$('hgMusicBox').style.display = 'none'; };
     // Chrome / Edge pick a real folder; other browsers use the folder input (must be clicked inside the click itself)
-    this.$('hgMusicPick').onclick = () => { if (Music.canPickFolder()) Music.pickFolder(); else this.$('hgMusicDir').click(); };
+    // While the theme plays and the player's songs can be gone back to, the main button does that (its label says so);
+    // once they play, it picks a folder again.
+    const pick = () => { if (Music.canPickFolder()) Music.pickFolder(); else this.$('hgMusicDir').click(); };
+    this.$('hgMusicPick').onclick = () => { if (Music.canGoBack()) Music.backToMine().then(ok => { if (!ok) pick(); }); else pick(); };
     this.$('hgMusicPickFiles').onclick = () => this.$('hgMusicFiles').click();
     for (const id of ['hgMusicDir', 'hgMusicFiles']) {
       this.$(id).onchange = () => { const inp = this.$(id); Music.fromFiles(inp.files); inp.value = ''; };
     }
     this.$('hgMusicAllow').onclick = () => Music.allow();
     this.$('hgMusicTheme').onclick = () => Music.theme();
-    this.$('hgMusicMine').onclick = () => Music.backToMine().then(ok => { if (!ok) this.musicNote('This browser could not keep your songs: choose them again.'); });
     this.$('hgMusicPlay').onclick = () => Music.toggle();
     this.$('hgMusicPrev').onclick = () => Music.prev();
     this.$('hgMusicNext').onclick = () => Music.next();
@@ -732,7 +734,7 @@ export class Hangar {
   renderMusic() {
     const s = Music.settings(), n = Music.tracks.length;
     const mine = Music.mineName || Music.folder, until = Music.isTheme ? ' Until then, the game\'s theme plays.' : '';
-    const status = Music.isTheme && Music.state === 'ready' ? 'Playing the game\'s own theme. Choose a folder or songs to play your own music instead (it is remembered).'
+    const status = Music.isTheme && Music.state === 'ready' ? (Music.canGoBack() ? 'Playing the game\'s own theme. My songs goes back to yours.' : 'Playing the game\'s own theme. Choose a folder or songs to play your own music instead (it is remembered).')
       : Music.state === 'ready' ? `${n >= MAX_TRACKS ? 'The first ' : ''}${n} song${n === 1 ? '' : 's'}${Music.folder ? ` from "${Music.folder}"` : ''}`
       : Music.state === 'loading' ? `Reading your folder... ${Music.found || ''}`
       : Music.state === 'allow' ? `Your folder "${mine}" is remembered: press Allow to play it again.${until}`
@@ -742,8 +744,9 @@ export class Hangar {
     this.$('hgMusicAllow').style.display = Music.state === 'allow' ? '' : 'none';
     if (Music.state === 'allow') this.$('hgMusicAllow').textContent = `Allow "${mine}"`;
     this.$('hgMusicTheme').style.display = s.src === 'mine' ? '' : 'none';
-    this.$('hgMusicMine').style.display = Music.canGoBack() ? '' : 'none';
-    if (Music.canGoBack()) this.$('hgMusicMine').textContent = `\u21a9 My songs${(Music.saved ? Music.saved.folder : Music.mineName) ? ` (${(Music.saved ? Music.saved.folder : Music.mineName)})` : ''}`;
+    const back = Music.canGoBack(), name = Music.saved ? Music.saved.folder : Music.mineName;
+    this.$('hgMusicPick').textContent = back ? `\ud83d\udcc1 My songs${name ? ` (${name})` : ''}` : '\ud83d\udcc1 Choose a folder';
+    this.$('hgMusicPick').title = back ? 'Back to your own songs (press again afterwards to choose another folder)' : 'Choose a folder of songs';
     this.$('hgMusicModes').style.display = Music.isTheme ? 'none' : '';
     this.$('hgMusicNow').textContent = Music.nowName() || '-';
     this.$('hgMusicPlay').textContent = Music.playing() ? '\u23f8' : '\u25b6';
