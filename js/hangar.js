@@ -685,6 +685,7 @@ export class Hangar {
     }
     this.$('hgMusicAllow').onclick = () => Music.allow();
     this.$('hgMusicTheme').onclick = () => Music.theme();
+    this.$('hgMusicMine').onclick = () => Music.backToMine().then(ok => { if (!ok) this.musicNote('This browser could not keep your songs: choose them again.'); });
     this.$('hgMusicPlay').onclick = () => Music.toggle();
     this.$('hgMusicPrev').onclick = () => Music.prev();
     this.$('hgMusicNext').onclick = () => Music.next();
@@ -741,6 +742,8 @@ export class Hangar {
     this.$('hgMusicAllow').style.display = Music.state === 'allow' ? '' : 'none';
     if (Music.state === 'allow') this.$('hgMusicAllow').textContent = `Allow "${mine}"`;
     this.$('hgMusicTheme').style.display = s.src === 'mine' ? '' : 'none';
+    this.$('hgMusicMine').style.display = Music.canGoBack() ? '' : 'none';
+    if (Music.canGoBack()) this.$('hgMusicMine').textContent = `\u21a9 My songs${(Music.saved ? Music.saved.folder : Music.mineName) ? ` (${(Music.saved ? Music.saved.folder : Music.mineName)})` : ''}`;
     this.$('hgMusicModes').style.display = Music.isTheme ? 'none' : '';
     this.$('hgMusicNow').textContent = Music.nowName() || '-';
     this.$('hgMusicPlay').textContent = Music.playing() ? '\u23f8' : '\u25b6';

@@ -16,7 +16,8 @@
 // Every song is played about equally loud (loudness.js): the player's volume times a factor for the song.
 // Until the player picks their own songs, the game's own theme plays (music/theme.mp3, made by music/theme.js), on a
 // loop. Once they pick their own, those are remembered (settings().src = 'mine'); while a remembered folder can't be
-// read yet (Chrome wants a click, other browsers want it picked again), the theme plays meanwhile.
+// read yet (Chrome wants a click, other browsers want it picked again), the theme plays meanwhile. Going to the theme
+// keeps the player's songs: My songs goes back to them (same visit: as they were; after a refresh: Chrome's folder).
 
 import { Save } from './save.js';
 import { gainFor, measure, known, keep, canMeasure } from './loudness.js';
@@ -190,6 +191,7 @@ export const Music = {
   folder: '',                 // the folder's name, for the "24 songs from Gaming" line
   isTheme: false,             // the game's theme is loaded (not the player's own songs)
   mineName: '',               // the player's remembered folder, while the theme plays until it can be read
+  saved: null,                // the player's songs while the theme plays (this visit only): { tracks, folder }
   state: 'none',              // 'none' | 'loading' (reading the folder) | 'ready' | 'allow' (Chrome remembered the folder but wants a click) | 'again' (pick it again)
   audio: null,
   handle: null,
@@ -329,12 +331,22 @@ export const Music = {
     if (!t) return;
     this.savedT = Date.now();
     const before = this.list.history.slice(-KEEP_BEFORE).map(i => this.tracks[i].path);
-    try { localStorage.setItem(NOW_KEY, JSON.stringify({ folder: this.nowKey(), path: t.path, at: Math.round(this.position() * 10) / 10, before })); } catch {}
+    // one entry for the theme and one for the player's songs, so going back to either finds its place
+    const key = this.nowKey(), all = this.nowAll();
+    if (key !== '#theme') for (const k of Object.keys(all)) if (k !== key && k !== '#theme') delete all[k];   // (one folder of the player's)
+    all[key] = { path: t.path, at: Math.round(this.position() * 10) / 10, before };
+    try { localStorage.setItem(NOW_KEY, JSON.stringify(all)); } catch {}
   },
-  recall() {
+  nowAll() {
     let o = null;
     try { o = JSON.parse(localStorage.getItem(NOW_KEY)); } catch {}
-    if (!o || o.folder !== this.nowKey()) return null;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
+    if (typeof o.folder === 'string') return { [o.folder]: o };      // (saved by build 2026-12-18a and before: one entry)
+    return o;
+  },
+  recall() {
+    const o = this.nowAll()[this.nowKey()];
+    if (!o || typeof o !== 'object') return null;
     const where = new Map(this.tracks.map((t, i) => [t.path, i]));
     if (!where.has(o.path)) return null;         // another folder, or the song is gone
     const before = (Array.isArray(o.before) ? o.before : []).filter(p => where.has(p)).map(p => where.get(p));
@@ -346,7 +358,12 @@ export const Music = {
   // on load: the theme, or the player's own folder if they picked one (Chrome remembers it)
   async init() {
     const s = this.settings();
-    if (s.src !== 'mine') { this.useTheme(s.playing); return; }
+    if (s.src !== 'mine') {
+      this.useTheme(s.playing);
+      const h = this.canPickFolder() ? await loadHandle() : null;          // (for My songs)
+      if (h && !this.handle) { this.handle = h; this.mineName = h.name; this.emit(); }
+      return;
+    }
     const h = this.canPickFolder() ? await loadHandle() : null;
     if (!h) { this.useTheme(s.playing, 'again'); return; }
     this.handle = h; this.mineName = h.name;
@@ -359,8 +376,29 @@ export const Music = {
   useTheme(autoplay, state = 'ready') { this.load([themeTrack()], '', autoplay, state); },
   // the "Game theme" button: back to the theme for good (until the player picks songs again)
   theme() {
+    if (!this.isTheme && this.tracks.length) { this.remember(); this.saved = { tracks: this.tracks, folder: this.folder }; }
     this.settings().src = 'theme'; Save.write();
     this.useTheme(true);
+  },
+  // the "My songs" button (while the theme plays): back to the player's songs without picking them again
+  canGoBack() { return this.isTheme && this.settings().src === 'theme' && !!(this.saved || this.handle); },
+  async backToMine() {
+    if (this.saved) {
+      const { tracks, folder } = this.saved;
+      this.mine();
+      this.load(tracks, folder, true);
+      return true;
+    }
+    const h = this.handle;
+    if (!h) return false;
+    let perm = 'prompt';
+    try { perm = await h.queryPermission({ mode: 'read' }); } catch {}
+    if (perm !== 'granted') { try { perm = await h.requestPermission({ mode: 'read' }); } catch {} }
+    if (perm !== 'granted') return false;
+    this.mineName = h.name;
+    this.mine();
+    await this.useHandle(h, true);
+    return true;
   },
   mine() { if (this.settings().src !== 'mine') { this.settings().src = 'mine'; Save.write(); } },
   // Chrome: one click to let the game read the remembered folder again
@@ -399,7 +437,7 @@ export const Music = {
     list.sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true }));
     const top = list[0] && list[0].webkitRelativePath ? list[0].webkitRelativePath.split('/')[0] : '';
     this.handle = null;
-    if (list.length) this.mine();
+    if (list.length) { this.mine(); saveHandle(null); }   // (the newest choice; a folder Chrome remembered from before is not it)
     this.load(list.slice(0, MAX_TRACKS).map(f => ({ name: trackName(f.name), path: f.webkitRelativePath || f.name, file: f })), top, true);
   },
   load(tracks, folder, autoplay, state = 'ready') {
@@ -408,6 +446,7 @@ export const Music = {
     this.tracks = tracks;
     this.folder = folder || '';
     this.isTheme = tracks.length === 1 && tracks[0].theme === true;
+    if (!this.isTheme) this.saved = null;
     this.list.reset(tracks.length);
     this.state = tracks.length ? state : 'none';
     this.pendingAt = null;

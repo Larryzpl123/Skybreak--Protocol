@@ -196,7 +196,9 @@ Watch for the **PULL UP** warning.
   next / previous / play keys on a keyboard, headset or speaker work too.
   - A file without any sound (some downloaders save only a video's picture) is skipped, with a short message, and
     marked "no sound" in the list.
-  - Your own songs are remembered. **Game theme** in the Music window goes back to the theme.
+  - Your own songs are remembered. **Game theme** switches to the theme and **My songs** back to your songs, in the
+    Music window and on the pause screen. After a refresh, My songs needs Chrome or Edge (other browsers can't keep a
+    folder, so you choose it again).
   - **Search** by song or folder name in the Music window; click a song to play it.
   - **After a refresh** the same song goes on where it was (browsers that can't remember the folder ask for it again
     first). Only this browser remembers which song.

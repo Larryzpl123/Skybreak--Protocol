@@ -204,7 +204,7 @@ function readInput() {
 
 /* ---------- Game controller (gamepad.js): read once per frame, before everything else ---------- */
 const pad = new Gamepads();
-const PAUSE_BTNS = ['pauseResume', 'pauseRestart', 'pauseEnd', 'pauseHangar', 'pauseSound', 'pausePad', 'pauseSfx', 'pmVol', 'pmPrev', 'pmPlay', 'pmNext'];
+const PAUSE_BTNS = ['pauseResume', 'pauseRestart', 'pauseEnd', 'pauseHangar', 'pauseSound', 'pausePad', 'pauseSfx', 'pmVol', 'pmPrev', 'pmPlay', 'pmNext', 'pmSource'];
 const SLIDERS = ['pauseSfx', 'pmVol'];
 const OVER_BTNS = ['overR', 'overN', 'overH'];
 let padMenu = null, padPick = 0, padMenuT = 0, padWas = false, padUsedT = -1e9;
@@ -1400,7 +1400,17 @@ function renderPauseMusic() {
   $('pmName').textContent = Music.nowName() ? '\u266a ' + Music.nowName() : '\u266a';
   $('pmPlay').textContent = Music.playing() ? '\u23f8' : '\u25b6';
   $('pmPrev').style.display = $('pmNext').style.display = Music.isTheme ? 'none' : '';   // (the theme is one song)
+  // switch between the game's theme and the player's own songs without leaving the flight
+  const src = $('pmSource'), back = Music.canGoBack();
+  src.textContent = !Music.isTheme ? '\u266b Game theme' : back ? '\u21a9 My songs' : '\ud83d\udcc1 Choose a folder';
+  src.title = !Music.isTheme ? 'Play the game\'s theme instead of your songs' : back ? 'Back to your own songs' : 'Play your own songs';
 }
+document.getElementById('pmSource').onclick = () => {
+  if (!Music.isTheme) Music.theme();
+  else if (Music.canGoBack()) Music.backToMine().then(ok => { if (!ok) document.getElementById('pmSource').click(); });
+  else if (Music.canPickFolder()) Music.pickFolder();
+  else document.getElementById('hgMusicDir').click();          // (Safari / Firefox: their own folder picker)
+};
 document.getElementById('pmPlay').onclick = () => Music.toggle();
 document.getElementById('pmPrev').onclick = () => Music.prev();
 document.getElementById('pmNext').onclick = () => Music.next();

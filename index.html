@@ -633,7 +633,7 @@
       <div class="pVol"><span>Sound effects</span><input id="pauseSfx" type="range" min="0" max="100" step="1"></div>
       <div class="pVol" id="pmVolRow" style="display:none"><span>Music</span><input id="pmVol" type="range" min="0" max="100" step="1"></div>
       <div id="pauseMusic"><span id="pmName"></span>
-        <button id="pmPrev" class="hgBtn" title="Previous">&#9198;</button><button id="pmPlay" class="hgBtn" title="Play / pause">&#9654;</button><button id="pmNext" class="hgBtn" title="Next">&#9197;</button></div>
+        <button id="pmPrev" class="hgBtn" title="Previous">&#9198;</button><button id="pmPlay" class="hgBtn" title="Play / pause">&#9654;</button><button id="pmNext" class="hgBtn" title="Next">&#9197;</button><button id="pmSource" class="hgBtn"></button></div>
       <div id="pauseNote"></div>
       <div id="pausePerf"></div>
       <div class="keysOnly" style="font-size:11.5px;color:var(--dim);margin-top:8px"><span class="keyHelp">Esc or P: resume</span><span class="padHelp">B or Start: resume</span></div>
@@ -919,6 +919,7 @@
       <button id="hgMusicPick" class="hgBtn on">&#128193; Choose a folder</button>
       <button id="hgMusicPickFiles" class="hgBtn">Choose songs</button>
       <button id="hgMusicAllow" class="hgBtn" style="display:none">Allow</button>
+      <button id="hgMusicMine" class="hgBtn" style="display:none" title="Back to your own songs">&#8617; My songs</button>
       <button id="hgMusicTheme" class="hgBtn" style="display:none" title="Play the game's own theme instead of your songs">&#9835; Game theme</button>
     </div>
     <input type="file" id="hgMusicDir" webkitdirectory multiple style="display:none">
@@ -1005,7 +1006,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-12-18a';
+  window.__EXPECT_BUILD = '2026-12-18b';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.
