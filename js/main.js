@@ -1399,6 +1399,7 @@ function renderPauseMusic() {
   $('pmVol').value = Math.round(Music.settings().vol * 100);
   $('pmName').textContent = Music.nowName() ? '\u266a ' + Music.nowName() : '\u266a';
   $('pmPlay').textContent = Music.playing() ? '\u23f8' : '\u25b6';
+  $('pmPrev').style.display = $('pmNext').style.display = Music.isTheme ? 'none' : '';   // (the theme is one song)
 }
 document.getElementById('pmPlay').onclick = () => Music.toggle();
 document.getElementById('pmPrev').onclick = () => Music.prev();

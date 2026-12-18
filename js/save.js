@@ -43,7 +43,7 @@ const blank = () => ({
   soundVol: 1,            // the game's sounds, 0..1 (music has its own volume)
   qualityAuto: null,      // what Auto settled on for this device: null (not measured too slow yet) | 'low'
   theme: null,            // hangar look: null = follow the system, 'light' | 'dark' = picked with the sun / moon button
-  music: { mode: 'shuffle', vol: 0.6, playing: false, had: false },   // music.js (the songs themselves are never saved)
+  music: { mode: 'shuffle', vol: 0.6, playing: true, had: false, src: 'theme' },   // music.js (the songs themselves are never saved); src: the game's theme or the player's own
 });
 const MAX_TESTS = 40;
 const GRADE_RE = /^(F|D|C|B|A|S|SS|SSS)$/;
@@ -101,7 +101,8 @@ function sanitize(o) {
   if (o.music && typeof o.music === 'object') {
     const m = o.music, v = Number(m.vol);
     d.music = { mode: ['one', 'order', 'shuffle'].includes(m.mode) ? m.mode : 'shuffle', vol: Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.6,
-      playing: m.playing === true, had: m.had === true };
+      playing: m.playing === true, had: m.had === true, src: m.src === 'mine' || m.src === 'theme' ? m.src : m.had === true ? 'mine' : 'theme' };
+    if (!('src' in m) && d.music.src === 'theme') d.music.playing = true;    // (before the theme existed: no music had ever played)
   }
   if (o.planeTests && typeof o.planeTests === 'object') {
     for (const [k, v] of Object.entries(o.planeTests).slice(-MAX_TESTS)) {

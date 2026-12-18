@@ -684,6 +684,7 @@ export class Hangar {
       this.$(id).onchange = () => { const inp = this.$(id); Music.fromFiles(inp.files); inp.value = ''; };
     }
     this.$('hgMusicAllow').onclick = () => Music.allow();
+    this.$('hgMusicTheme').onclick = () => Music.theme();
     this.$('hgMusicPlay').onclick = () => Music.toggle();
     this.$('hgMusicPrev').onclick = () => Music.prev();
     this.$('hgMusicNext').onclick = () => Music.next();
@@ -702,8 +703,8 @@ export class Hangar {
   // the song list, filtered by the search box. Redrawn only when the songs, the search or the current song changed.
   renderSongs() {
     const n = Music.tracks.length, list = this.$('hgMusicList');
-    this.$('hgMusicFind').style.display = list.style.display = n ? '' : 'none';
-    if (!n || this.$('hgMusicBox').style.display !== 'block') return;
+    this.$('hgMusicFind').style.display = list.style.display = n && !Music.isTheme ? '' : 'none';
+    if (!n || Music.isTheme || this.$('hgMusicBox').style.display !== 'block') return;
     const q = this.$('hgMusicFind').value || '', cur = Music.list.current;
     const was = this.songsShown;
     if (was && was.tracks === Music.tracks && was.q === q && was.cur === cur && was.silent === Music.silent) return;
@@ -729,17 +730,21 @@ export class Hangar {
   }
   renderMusic() {
     const s = Music.settings(), n = Music.tracks.length;
-    const status = Music.state === 'ready' ? `${n >= MAX_TRACKS ? 'The first ' : ''}${n} song${n === 1 ? '' : 's'}${Music.folder ? ` from "${Music.folder}"` : ''}`
+    const mine = Music.mineName || Music.folder, until = Music.isTheme ? ' Until then, the game\'s theme plays.' : '';
+    const status = Music.isTheme && Music.state === 'ready' ? 'Playing the game\'s own theme. Choose a folder or songs to play your own music instead (it is remembered).'
+      : Music.state === 'ready' ? `${n >= MAX_TRACKS ? 'The first ' : ''}${n} song${n === 1 ? '' : 's'}${Music.folder ? ` from "${Music.folder}"` : ''}`
       : Music.state === 'loading' ? `Reading your folder... ${Music.found || ''}`
-      : Music.state === 'allow' ? `Your folder "${Music.folder}" is remembered: press Allow to play it again.`
-      : Music.state === 'again' ? 'This browser can\'t remember a folder: choose it again.'
+      : Music.state === 'allow' ? `Your folder "${mine}" is remembered: press Allow to play it again.${until}`
+      : Music.state === 'again' ? `This browser can't remember a folder: choose it again.${until}`
       : 'No songs yet. Choose a folder of music (mp3, m4a, mp4, wav, ogg, flac).';
     this.$('hgMusicStatus').textContent = status;
     this.$('hgMusicAllow').style.display = Music.state === 'allow' ? '' : 'none';
-    if (Music.state === 'allow') this.$('hgMusicAllow').textContent = `Allow "${Music.folder}"`;
+    if (Music.state === 'allow') this.$('hgMusicAllow').textContent = `Allow "${mine}"`;
+    this.$('hgMusicTheme').style.display = s.src === 'mine' ? '' : 'none';
+    this.$('hgMusicModes').style.display = Music.isTheme ? 'none' : '';
     this.$('hgMusicNow').textContent = Music.nowName() || '-';
     this.$('hgMusicPlay').textContent = Music.playing() ? '\u23f8' : '\u25b6';
-    for (const id of ['hgMusicPrev', 'hgMusicPlay', 'hgMusicNext']) this.$(id).disabled = !n;
+    for (const id of ['hgMusicPrev', 'hgMusicPlay', 'hgMusicNext']) this.$(id).disabled = !n || (id !== 'hgMusicPlay' && Music.isTheme);
     for (const [id, mode] of Object.entries(MUSIC_MODE_BTN)) this.$(id).classList.toggle('on', mode === s.mode);
     if (document.activeElement !== this.$('hgMusicVol')) this.$('hgMusicVol').value = Math.round(s.vol * 100);
     this.renderSongs();

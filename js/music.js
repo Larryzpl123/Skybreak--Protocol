@@ -14,6 +14,9 @@
 // After a refresh the same song goes on where it was: this browser's storage keeps which song, how far in, and the last
 // few before it (NOW_KEY; not in save.txt and never sent anywhere). .mp4 videos work too: only their sound is played.
 // Every song is played about equally loud (loudness.js): the player's volume times a factor for the song.
+// Until the player picks their own songs, the game's own theme plays (music/theme.mp3, made by music/theme.js), on a
+// loop. Once they pick their own, those are remembered (settings().src = 'mine'); while a remembered folder can't be
+// read yet (Chrome wants a click, other browsers want it picked again), the theme plays meanwhile.
 
 import { Save } from './save.js';
 import { gainFor, measure, known, keep, canMeasure } from './loudness.js';
@@ -22,6 +25,14 @@ export const AUDIO_EXT = /\.(mp3|mp4|m4a|aac|wav|ogg|oga|opus|flac|webm)$/i;
 export const MODES = ['one', 'order', 'shuffle'];
 export const MODE_LABEL = { one: 'Repeat one', order: 'In order', shuffle: 'Shuffle' };
 export const MAX_TRACKS = 10000;
+export const THEME = { name: 'Skybreak Protocol (Main Theme)', url: './music/theme.mp3?v=1' };   // bump v when the file changes
+let themeFile = null;
+const themeTrack = () => ({ name: THEME.name, path: 'theme.mp3', theme: true, handle: { getFile() {
+  if (!themeFile) themeFile = fetch(THEME.url).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    .then(b => new File([b], 'skybreak-theme.mp3', { type: 'audio/mpeg' }))
+    .catch(e => { themeFile = null; throw e; });
+  return themeFile;
+} } });
 const MAX_DEPTH = 4;
 const NOW_KEY = 'skybreak_now', KEEP_BEFORE = 30;
 export const trackName = file => String(file || '').replace(/^.*[\\/]/, '').replace(AUDIO_EXT, '');
@@ -177,6 +188,8 @@ export const Music = {
   tracks: [],                 // [{ name, path, file? , handle? }]
   list: new Playlist(),
   folder: '',                 // the folder's name, for the "24 songs from Gaming" line
+  isTheme: false,             // the game's theme is loaded (not the player's own songs)
+  mineName: '',               // the player's remembered folder, while the theme plays until it can be read
   state: 'none',              // 'none' | 'loading' (reading the folder) | 'ready' | 'allow' (Chrome remembered the folder but wants a click) | 'again' (pick it again)
   audio: null,
   handle: null,
@@ -198,7 +211,7 @@ export const Music = {
   listeners: [],
 
   canPickFolder() { return typeof globalThis.showDirectoryPicker === 'function'; },
-  settings() { return Save.data.music || (Save.data.music = { mode: 'shuffle', vol: 0.6, playing: false, had: false }); },
+  settings() { return Save.data.music || (Save.data.music = { mode: 'shuffle', vol: 0.6, playing: true, had: false, src: 'theme' }); },
   onChange(fn) { this.listeners.push(fn); },
   emit() { this.showInSystem(); for (const f of this.listeners) { try { f(); } catch {} } },
   playing() { return !!(this.audio && !this.audio.paused && this.list.current >= 0); },
@@ -270,7 +283,7 @@ export const Music = {
       const title = this.nowName();
       if (title !== this.shownTitle && typeof MediaMetadata !== 'undefined') {
         this.shownTitle = title;
-        ms.metadata = title ? new MediaMetadata({ title, artist: this.folder, album: 'Skybreak Protocol' }) : null;
+        ms.metadata = title ? new MediaMetadata({ title, artist: this.isTheme ? 'Skybreak Protocol' : this.folder, album: 'Skybreak Protocol' }) : null;
       }
     } catch {}
   },
@@ -316,29 +329,40 @@ export const Music = {
     if (!t) return;
     this.savedT = Date.now();
     const before = this.list.history.slice(-KEEP_BEFORE).map(i => this.tracks[i].path);
-    try { localStorage.setItem(NOW_KEY, JSON.stringify({ folder: this.folder, path: t.path, at: Math.round(this.position() * 10) / 10, before })); } catch {}
+    try { localStorage.setItem(NOW_KEY, JSON.stringify({ folder: this.nowKey(), path: t.path, at: Math.round(this.position() * 10) / 10, before })); } catch {}
   },
   recall() {
     let o = null;
     try { o = JSON.parse(localStorage.getItem(NOW_KEY)); } catch {}
-    if (!o || o.folder !== this.folder) return null;
+    if (!o || o.folder !== this.nowKey()) return null;
     const where = new Map(this.tracks.map((t, i) => [t.path, i]));
     if (!where.has(o.path)) return null;         // another folder, or the song is gone
     const before = (Array.isArray(o.before) ? o.before : []).filter(p => where.has(p)).map(p => where.get(p));
     return { i: where.get(o.path), at: Number.isFinite(o.at) && o.at > 0 ? o.at : 0, before };
   },
 
-  // on load: the folder Chrome remembered, if any
+  nowKey() { return this.isTheme ? '#theme' : this.folder; },
+
+  // on load: the theme, or the player's own folder if they picked one (Chrome remembers it)
   async init() {
-    if (!this.canPickFolder()) { if (this.settings().had) { this.state = 'again'; this.emit(); } return; }
-    const h = await loadHandle();
-    if (!h) { if (this.settings().had) { this.state = 'again'; this.emit(); } return; }
-    this.handle = h; this.folder = h.name;
+    const s = this.settings();
+    if (s.src !== 'mine') { this.useTheme(s.playing); return; }
+    const h = this.canPickFolder() ? await loadHandle() : null;
+    if (!h) { this.useTheme(s.playing, 'again'); return; }
+    this.handle = h; this.mineName = h.name;
     let perm = 'prompt';
     try { perm = await h.queryPermission({ mode: 'read' }); } catch {}
-    if (perm === 'granted') await this.useHandle(h, this.settings().playing);
-    else { this.state = 'allow'; this.emit(); }
+    if (perm === 'granted') await this.useHandle(h, s.playing);
+    else this.useTheme(s.playing, 'allow');
   },
+  // the game's theme. state: 'ready', or 'allow' / 'again' when it only plays until the player's folder can be read
+  useTheme(autoplay, state = 'ready') { this.load([themeTrack()], '', autoplay, state); },
+  // the "Game theme" button: back to the theme for good (until the player picks songs again)
+  theme() {
+    this.settings().src = 'theme'; Save.write();
+    this.useTheme(true);
+  },
+  mine() { if (this.settings().src !== 'mine') { this.settings().src = 'mine'; Save.write(); } },
   // Chrome: one click to let the game read the remembered folder again
   async allow() {
     if (!this.handle) return;
@@ -351,7 +375,8 @@ export const Music = {
     if (!this.canPickFolder()) return false;
     let h;
     try { h = await globalThis.showDirectoryPicker({ id: 'skybreak-music', mode: 'read' }); } catch { return true; }   // (cancelled)
-    this.handle = h;
+    this.handle = h; this.mineName = h.name;
+    this.mine();
     await saveHandle(h);
     await this.useHandle(h, true);
     return true;
@@ -374,19 +399,21 @@ export const Music = {
     list.sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true }));
     const top = list[0] && list[0].webkitRelativePath ? list[0].webkitRelativePath.split('/')[0] : '';
     this.handle = null;
+    if (list.length) this.mine();
     this.load(list.slice(0, MAX_TRACKS).map(f => ({ name: trackName(f.name), path: f.webkitRelativePath || f.name, file: f })), top, true);
   },
-  load(tracks, folder, autoplay) {
+  load(tracks, folder, autoplay, state = 'ready') {
     this.scans++;
     this.stop();
     this.tracks = tracks;
     this.folder = folder || '';
+    this.isTheme = tracks.length === 1 && tracks[0].theme === true;
     this.list.reset(tracks.length);
-    this.state = tracks.length ? 'ready' : 'none';
+    this.state = tracks.length ? state : 'none';
     this.pendingAt = null;
     const back = this.recall();
     if (back) { this.list.restore(back.i, back.before); this.pendingAt = back.at; }
-    if (tracks.length) { this.settings().had = true; Save.write(); }
+    if (tracks.length && !this.isTheme) { this.settings().had = true; Save.write(); }
     this.emit();
     if (!tracks.length || !autoplay) return;    // (paused before the refresh: the same song is ready, still paused)
     if (back) this.play(back.i, back.at); else this.play(this.list.next(this.settings().mode));
@@ -418,7 +445,7 @@ export const Music = {
     this.url = URL.createObjectURL(file);
     a.src = this.url;
     this.level(file, load);
-    a.loop = this.settings().mode === 'one';
+    a.loop = this.settings().mode === 'one' || this.tracks.length === 1;    // (the theme loops)
     this.setPlaying(true);
     try { await a.play(); } catch { if (load === this.loads) this.waitForInput(); }    // no click yet (autoplay rules): start on the first input
     this.emit();
@@ -445,9 +472,9 @@ export const Music = {
     else { this.setPlaying(false); a.pause(); }
     this.emit();
   },
-  next() { if (this.tracks.length) { this.dir = 1; this.play(this.list.next(this.settings().mode)); } },
+  next() { if (this.tracks.length && !this.isTheme) { this.dir = 1; this.play(this.list.next(this.settings().mode)); } },
   prev() {
-    if (!this.tracks.length) return;
+    if (!this.tracks.length || this.isTheme) return;
     // like any player: more than 3 s into a song, start it again first (3 s of listening: not right after a refresh)
     if (this.audio && this.url && this.pendingAt === null && this.audio.currentTime - this.from > 3) { this.audio.currentTime = 0; this.from = 0; return; }
     this.dir = -1;
@@ -461,7 +488,7 @@ export const Music = {
   setMode(m) {
     if (!MODES.includes(m)) return;
     this.settings().mode = m; Save.write();
-    if (this.audio) this.audio.loop = m === 'one';
+    if (this.audio) this.audio.loop = m === 'one' || this.tracks.length === 1;
     this.emit();
   },
   setVol(v) {

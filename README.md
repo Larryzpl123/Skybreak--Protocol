@@ -187,7 +187,8 @@ Watch for the **PULL UP** warning.
   and a beep when a missile is homing on you in Versus. It starts with your first click or key press (browsers
   require that). The 🔊/🔇 icon in the hangar's top bar turns it on and off, and the pause screen also has
   **Sound: ON/OFF** and a volume slider for the sound effects.
-- **Music:** the 🎵 button in the hangar's top bar picks a local folder of songs (or just a few tracks; mp3, m4a, wav,
+- **Music:** the game has its own theme, which plays (on a loop) until you pick your own songs. The 🎵 button in the
+  hangar's top bar picks a local folder of songs (or just a few tracks; mp3, m4a, wav,
   ogg, flac, and the sound of mp4 videos). Three modes:
   repeat one, play in order, and shuffle (a round without repeats). The pause screen has previous / play / next,
   and the track name shows on screen while you fly. In order, previous and next go round: from the first track back to
@@ -195,6 +196,7 @@ Watch for the **PULL UP** warning.
   next / previous / play keys on a keyboard, headset or speaker work too.
   - A file without any sound (some downloaders save only a video's picture) is skipped, with a short message, and
     marked "no sound" in the list.
+  - Your own songs are remembered. **Game theme** in the Music window goes back to the theme.
   - **Search** by song or folder name in the Music window; click a song to play it.
   - **After a refresh** the same song goes on where it was (browsers that can't remember the folder ask for it again
     first). Only this browser remembers which song.
@@ -403,6 +405,7 @@ js/weapons.js     cannon, railgun, missiles, blades, enemy fire
 js/effects.js     explosions, missile trails, muzzle flashes
 js/sound.js       all sound (Web Audio, generated in the browser)
 js/music.js       background music player (local files, playlists, next/prev, media keys)
+music/theme.mp3   the game's theme
 js/loudness.js    measures how loud a song is, to even them out
 js/gamepad.js     game controllers
 js/sky.js         gradient sky, clouds and sun (high graphics)
