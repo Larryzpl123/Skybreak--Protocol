@@ -66,7 +66,7 @@ Two limits keep builds honest:
 **Creative mode** (button under the load bar) removes the load budget and the build area, so you can build with
 many more parts (up to 300) and as big as you like (zoom out further to see it all). Physics still applies: too
 heavy for the engines or the wings and it won't take off. Creative planes over the normal budget or outside the
-normal build area fly normal games, but those runs are **not ranked or saved**.
+normal build area fly normal games, but those runs are **not ranked or saved**. In flight, the camera pulls back as far as a big plane needs, so the whole plane stays in view.
 
 **Build with AI:** under **Share / import plane** there is a 🤖 **Build with AI** button. It opens a window with
 **Copy AI prompt** (copies a prompt describing the parts, the load budget and the build rules, so that you can

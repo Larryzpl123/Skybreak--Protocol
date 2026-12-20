@@ -12,7 +12,7 @@ import { Weapons, pickTarget, pickMissileTarget, interceptPoint } from './weapon
 import { Waves, Drops } from './waves.js';
 import { HUD, aimHintDue } from './hud.js';
 import { Hangar } from './hangar.js';
-import { computeStats, outsideArea } from './parts.js';
+import { computeStats, outsideArea, CELL } from './parts.js';
 import { specFromStats } from './spec.js';
 import { buildBlueprintMesh } from './partMesh.js';
 import { randomPreset, cloneBP, DEFAULT_BLUEPRINT } from './blueprint.js';
@@ -73,6 +73,14 @@ const mixHex = (a, b, t) => {
   return m(16) | m(8) | m(0);
 };
 
+// The chase camera keeps its distance for every normal plane (all 16 samples reach at most 26 from the middle). A bigger
+// plane (Creative mode builds can be hundreds across) gets the camera pulled back until the whole plane fits, with the
+// height and the look-ahead in proportion, and the fog pushed back by as much, so the plane and the world stay in view.
+const planeReach = parts => (parts.length ? Math.max(...parts.map(p => Math.hypot(p.x, p.y, p.z))) : 0) * CELL + CELL;
+const camScaleFor = parts => Math.max(CFG.camera.dist, planeReach(parts) * 1.25 + 10) / CFG.camera.dist;
+let camScale = 1;
+const fogPush = () => (camScale - 1) * CFG.camera.dist;
+
 // Load a map: ground, trees, water, weather, sky, fog and light
 let flightMap = TRAINING_MAP;
 const flashEl = document.getElementById('flash');
@@ -82,7 +90,7 @@ function applyMap(map) {
   const W = WEATHER[map.weather] || WEATHER.clear, B = BIOMES[map.biome] || BIOMES.forest;
   const sky = W.tint != null ? mixHex(B.sky, W.tint, 0.7) : B.sky;
   scene.background = new THREE.Color(sky);
-  scene.fog = new THREE.Fog(sky, W.fog[0], W.fog[1]);
+  scene.fog = new THREE.Fog(sky, W.fog[0] + fogPush(), W.fog[1] + fogPush());
   skyDome.setLook(sky, map.weather);
   const dim = 1 - (W.dark || 0);
   hemi.intensity = 0.95 * dim;
@@ -492,6 +500,7 @@ function sortie(bp) {
 
 function launch(bp, map = flightMap) {
   endLadder();                            // any other flight leaves the AI Ladder (startLadder turns it back on)
+  camScale = camScaleFor(bp.parts);       // (before applyMap: the fog follows the camera)
   applyMap(map);                          // before restart(): the spawn height depends on the map
   planeName = bp.name || 'Custom';
   flightParts = bp.parts.map(p => [p.type, p.x, p.y, p.z]);
@@ -1216,12 +1225,12 @@ function render(dt) {
   // the camera follows only part of the roll. Full follow is nauseating; this is the key anti-motion-sickness setting
   const camUp = new THREE.Vector3(0, 1, 0).lerp(up, C.rollFollow).normalize();
   const want = subj.pos.clone()
-    .addScaledVector(fwd, -C.dist)
-    .addScaledVector(camUp, C.height);
+    .addScaledVector(fwd, -C.dist * camScale)
+    .addScaledVector(camUp, C.height * camScale);
 
   if (snapCamera) { camera.position.copy(want); snapCamera = false; }
   else camera.position.lerp(want, Math.min(1, C.lerp * dt));
-  const look = subj.pos.clone().addScaledVector(fwd, C.lookAhead);
+  const look = subj.pos.clone().addScaledVector(fwd, C.lookAhead * camScale);
   camera.up.copy(camUp);
   camera.lookAt(look);
 
@@ -1349,6 +1358,8 @@ if (DEBUG) window.__sb = {
   get training() { return training; },
   get testFlight() { return testFlight; },
   get touch() { return touch; },
+  get camScale() { return camScale; },
+  get fogNear() { return scene.fog && scene.fog.near; },
   pad, Music,
   readInput,
   get map() { return flightMap; },
