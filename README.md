@@ -495,5 +495,5 @@ If the host leaves, the game ends for everyone.
 The host's browser runs the enemies (co-op) and keeps the score (versus), so the host should keep the game tab
 in front. Players connect directly to the host (WebRTC); the leaderboard server only passes the connection
 details. Some networks (hotel and school Wi-Fi, some phone networks) block direct connections; then the game
-connects through a relay server (Cloudflare) instead, which adds a little delay. Only if that is blocked too does
+connects through a relay server instead, which adds a little delay. Only if that is blocked too does
 joining fail, with a message saying so.
