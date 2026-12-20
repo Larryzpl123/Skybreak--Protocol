@@ -19,6 +19,7 @@ export function coopError(e) {
   if (m === 'room is full') return 'That room is full (4 players).';
   if (m === 'not found') return 'The multiplayer server is not set up yet.';
   if (m === 'server error') return 'The multiplayer server had a problem. Try again in a minute.';
+  if (m.startsWith('relay test:')) return m.replace('relay test:', 'Relay test (?relay=1):');
   if (m.includes('could not connect')) return 'Could not reach the host. The game may have started already, or this network blocks direct connections (some school and phone networks do).';
   if (m.includes('fetch') || m === 'offline' || m.includes('NetworkError')) return 'Offline: the multiplayer server could not be reached.';
   return m || 'Something went wrong.';

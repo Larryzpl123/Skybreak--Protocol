@@ -91,7 +91,9 @@ export class Net {
       const r = await this.call('/room/ice', this.auth());
       this.iceServers = Array.isArray(r.iceServers) && r.iceServers.length ? r.iceServers : ICE_SERVERS;
       this.relay = r.relay === true;
-    } catch { this.iceServers = ICE_SERVERS; this.relay = false; }    // (an older Worker: no /room/ice)
+      this.relayWhy = r.why || '';
+    } catch { this.iceServers = ICE_SERVERS; this.relay = false; this.relayWhy = 'this server has no relay'; }    // (an older Worker: no /room/ice)
+    if (relayOnly() && !this.relay) throw new Error(`relay test: no relay. ${this.relayWhy}`);
   }
 
   makeLink(peer) {
