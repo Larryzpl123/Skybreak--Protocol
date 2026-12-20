@@ -8,14 +8,20 @@
 //
 // Two channels per connection: 'fast' (unordered, no resends) for the 15-20 per second state updates, where a lost
 // packet is simply replaced by the next one, and 'safe' (ordered, reliable) for events that must arrive.
+//
+// Where a network blocks direct connections (hotel and school Wi-Fi), the browsers fall back on a relay (TURN): on
+// joining a room the game asks the Worker for short-lived relay credentials (/room/ice). An older Worker, or one without
+// a relay set up, gives none, and only direct connections are tried, as before. ?relay=1 in the address uses the relay
+// only, to check that it works.
 
 import { CFG } from './config.js';
 
 const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 const POLL_MS = 900;
+const relayOnly = () => typeof location !== 'undefined' && /[?&]relay=1\b/.test(location.search || '');
 
 // wait until the browser has found its network addresses, so one offer/answer carries everything
-function gathered(pc, timeoutMs = 3500) {
+function gathered(pc, timeoutMs = 5000) {   // (5 s: a relay over TLS can take a moment)
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
   return new Promise(resolve => {
     const done = () => { clearTimeout(t); resolve(); };
@@ -34,6 +40,8 @@ export class Net {
     this.onMessage = null;
     this.onPeer = null;          // (peer, 'open' | 'closed')
     this.polling = false;
+    this.iceServers = null;      // for the room I am in: STUN, plus the relay if the Worker gives one
+    this.relay = false;
   }
 
   get isHost() { return !!this.me && this.me.peer === 'h'; }
@@ -52,6 +60,7 @@ export class Net {
   // assigned = a room the server already made for me (quick match): { code, peer: 'h', key }
   async host(assigned = null) {
     this.me = assigned || await this.call('/room/create', {});
+    await this.getIce();
     this.startPolling();
     return this.me.code;
   }
@@ -59,6 +68,7 @@ export class Net {
   // ---- guest: join a room, send an offer to the host, wait for the answer and the channels to open ----
   async join(code, timeoutMs = 20000, assigned = null) {
     this.me = assigned || await this.call('/room/join', { code });
+    await this.getIce();
     const link = this.makeLink('h');
     link.fast = this.wire('h', link.pc.createDataChannel('fast', { ordered: false, maxRetransmits: 0 }));
     link.safe = this.wire('h', link.pc.createDataChannel('safe', { ordered: true }));
@@ -76,8 +86,16 @@ export class Net {
 
   auth() { return { code: this.me.code, peer: this.me.peer, key: this.me.key }; }
 
+  async getIce() {
+    try {
+      const r = await this.call('/room/ice', this.auth());
+      this.iceServers = Array.isArray(r.iceServers) && r.iceServers.length ? r.iceServers : ICE_SERVERS;
+      this.relay = r.relay === true;
+    } catch { this.iceServers = ICE_SERVERS; this.relay = false; }    // (an older Worker: no /room/ice)
+  }
+
   makeLink(peer) {
-    const pc = new this.RTC({ iceServers: ICE_SERVERS });
+    const pc = new this.RTC({ iceServers: this.iceServers || ICE_SERVERS, ...(relayOnly() && this.relay ? { iceTransportPolicy: 'relay' } : {}) });
     const link = { pc, fast: null, safe: null, open: false };
     this.links.set(peer, link);
     pc.addEventListener('connectionstatechange', () => {
