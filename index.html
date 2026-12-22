@@ -516,9 +516,13 @@
   #hgMusicNow{font-size:15px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mBtns .hgBtn{font-size:15px;padding:6px 14px} .mModes .hgBtn{flex:1}
   .mVolL{font-size:12px;color:var(--dim)} #hgMusicVol{flex:1;accent-color:var(--accent)}
-  #hgMusicFind{width:100%;box-sizing:border-box;margin-top:12px;font:inherit;font-size:13px;padding:8px 10px;border-radius:8px;
+  /* controls on the left, the search and the song list on the right; one under the other where there is no room. With only
+     the theme there is no list, and the window is as narrow as its controls. */
+  #hgMusicBox{width:min(460px,90cqw);max-height:94cqh;box-sizing:border-box;overflow-y:auto} #hgMusicBox.wide{width:min(900px,92cqw)}
+  .mCols{display:flex;flex-wrap:wrap;gap:10px 24px} .mLeft,.mRight{flex:1 1 320px;min-width:0} .mRight{flex-direction:column}
+  #hgMusicFind{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:8px 10px;border-radius:8px;
     border:1px solid rgba(120,200,230,.3);background:rgba(255,255,255,.06);color:var(--ink)}
-  #hgMusicList{position:relative;height:min(240px,30cqh);overflow-y:auto;margin-top:6px;touch-action:pan-y}
+  #hgMusicList{position:relative;flex:1 1 min(340px,50cqh);min-height:0;overflow-y:auto;margin-top:6px;touch-action:pan-y}
   .mSong{display:flex;align-items:baseline;gap:10px;width:100%;box-sizing:border-box;font:inherit;font-size:13px;text-align:left;padding:6px 8px;
     border:0;border-radius:6px;background:none;color:var(--ink);cursor:pointer}
   .mSong.mute span{opacity:.5;text-decoration:line-through}
@@ -917,7 +921,8 @@
     <div class="hgTipBtns"><button id="hgAiClose" class="hgBtn">Close</button></div>
   </div>
 
-  <div id="hgMusicBox" class="hgModal" style="width:min(460px,90cqw)">
+  <div id="hgMusicBox" class="hgModal">
+   <div class="mCols"><div class="mLeft">
     <div class="hgHead">&#127925; MUSIC</div>
     <div class="shNote">Your own songs, played from this device while you fly. Nothing is uploaded.</div>
     <div class="shRow">
@@ -945,8 +950,10 @@
       <button id="hgMusicShuffle" class="hgBtn" data-mode="shuffle">Shuffle</button>
     </div>
     <div class="shRow"><span class="mVolL">Volume</span><input id="hgMusicVol" type="range" min="0" max="100" step="1"></div>
-    <input id="hgMusicFind" type="search" placeholder="Search songs (Enter plays the first one)" autocomplete="off" spellcheck="false" style="display:none">
-    <div id="hgMusicList" style="display:none"></div>
+   </div><div class="mRight" id="hgMusicRight" style="display:none">
+    <input id="hgMusicFind" type="search" placeholder="Search songs (Enter plays the first one)" autocomplete="off" spellcheck="false">
+    <div id="hgMusicList"></div>
+   </div></div>
     <div class="hgTipBtns"><button id="hgMusicClose" class="hgBtn">Close</button></div>
   </div>
 
@@ -1012,7 +1019,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-12-22a';
+  window.__EXPECT_BUILD = '2026-12-22b';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.

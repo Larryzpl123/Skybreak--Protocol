@@ -710,7 +710,9 @@ export class Hangar {
   // the song list, filtered by the search box. Redrawn only when the songs, the search or the current song changed.
   renderSongs() {
     const n = Music.tracks.length, list = this.$('hgMusicList');
-    this.$('hgMusicFind').style.display = list.style.display = n && !Music.isTheme ? '' : 'none';
+    const hasList = n > 0 && !Music.isTheme;
+    this.$('hgMusicRight').style.display = hasList ? 'flex' : 'none';
+    this.$('hgMusicBox').classList.toggle('wide', hasList);
     if (!n || Music.isTheme || this.$('hgMusicBox').style.display !== 'block') return;
     const q = this.$('hgMusicFind').value || '', cur = Music.list.current;
     const was = this.songsShown;
