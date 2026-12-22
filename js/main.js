@@ -36,6 +36,7 @@ import { View, installTurnedScroll } from './view.js';
 import { standings } from './versus.js';
 import { Duelist, Ladder, ladderMap } from './ladder.js';
 import { Music } from './music.js';
+import { wireSeek, musicKey, releaseKeys, SEEK_STEP } from './seekbar.js';
 
 // Load the save first (save.txt or browser storage); the best score and the last hangar plane come from here
 await Save.load();
@@ -151,8 +152,9 @@ const keys = Object.create(null);
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (mode === 'hangar') { hangar.onKey(e); return; }   // the hangar has its own shortcuts
-  if (paused) {                               // paused: Esc / P resume, nothing else reaches the game
+  if (paused) {                               // paused: Esc / P resume, the music keys (seekbar.js), nothing else reaches the game
     if (k === 'escape' || k === 'p') resumeGame();
+    else if (paused.count === null) musicKey(e);
     return;
   }
   if ((k === 'escape' || k === 'p') && canPause()) { pauseGame(); return; }
@@ -212,8 +214,8 @@ function readInput() {
 
 /* ---------- Game controller (gamepad.js): read once per frame, before everything else ---------- */
 const pad = new Gamepads();
-const PAUSE_BTNS = ['pauseResume', 'pauseRestart', 'pauseEnd', 'pauseHangar', 'pauseSound', 'pausePad', 'pauseSfx', 'pmVol', 'pmPrev', 'pmPlay', 'pmNext', 'pmSource'];
-const SLIDERS = ['pauseSfx', 'pmVol'];
+const PAUSE_BTNS = ['pauseResume', 'pauseRestart', 'pauseEnd', 'pauseHangar', 'pauseSound', 'pausePad', 'pauseSfx', 'pmVol', 'pmPrev', 'pmPlay', 'pmNext', 'pmSource', 'pmSeek'];
+const SLIDERS = ['pauseSfx', 'pmVol', 'pmSeek'];
 const OVER_BTNS = ['overR', 'overN', 'overH'];
 let padMenu = null, padPick = 0, padMenuT = 0, padWas = false, padUsedT = -1e9;
 function updatePad() {
@@ -245,12 +247,15 @@ function updatePad() {
     if (pad.hit(BTN.START) && !paused) { if (canPause()) pauseGame(); else if (coop.active) askLeaveCoop(); }
     return;
   }
-  const shown = menu.filter(id => $(id).style.display !== 'none' && (!id.startsWith('pm') || $('pauseMusic').classList.contains('show')));
+  const shown = menu.filter(id => $(id).style.display !== 'none' && !(id === 'pmSeek' && $(id).disabled) && (!id.startsWith('pm') || $('pauseMusic').classList.contains('show')));
   if (!shown.length) return;
   const slider = SLIDERS.includes(shown[padPick]) ? $(shown[padPick]) : null;
   if (slider && pad.nav && pad.side) {                // left / right on a volume: 10 % a step
-    slider.value = Math.max(0, Math.min(100, +slider.value + pad.nav * 10));
-    slider.oninput(); if (slider.onchange) slider.onchange();
+    if (slider.id === 'pmSeek') Music.seekBy(pad.nav * SEEK_STEP);
+    else {
+      slider.value = Math.max(0, Math.min(100, +slider.value + pad.nav * 10));
+      slider.oninput(); if (slider.onchange) slider.onchange();
+    }
     pad.nav = 0;
   }
   padPick = ((padPick + pad.nav) % shown.length + shown.length) % shown.length;
@@ -1406,7 +1411,7 @@ document.getElementById('pmVol').oninput = () => Music.setVol(document.getElemen
 function renderPauseMusic() {
   const $ = id => document.getElementById(id);
   $('pauseMusic').classList.toggle('show', Music.tracks.length > 0);
-  $('pmVolRow').style.display = Music.tracks.length > 0 ? '' : 'none';
+  $('pmVolRow').style.display = $('pmSeekRow').style.display = $('pmKeys').style.display = Music.tracks.length > 0 ? '' : 'none';
   $('pmVol').value = Math.round(Music.settings().vol * 100);
   $('pmName').textContent = Music.nowName() ? '\u266a ' + Music.nowName() : '\u266a';
   $('pmPlay').textContent = Music.playing() ? '\u23f8' : '\u25b6';
@@ -1422,6 +1427,8 @@ document.getElementById('pmSource').onclick = () => {
   else if (Music.canPickFolder()) Music.pickFolder();
   else document.getElementById('hgMusicDir').click();          // (Safari / Firefox: their own folder picker)
 };
+wireSeek(document.getElementById('pmSeek'), document.getElementById('pmSeekT'), document.getElementById('pmSeekD'));
+for (const id of ['pauseSfx', 'pmVol']) releaseKeys(document.getElementById(id));
 document.getElementById('pmPlay').onclick = () => Music.toggle();
 document.getElementById('pmPrev').onclick = () => Music.prev();
 document.getElementById('pmNext').onclick = () => Music.next();

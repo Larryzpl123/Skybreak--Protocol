@@ -206,15 +206,19 @@ export const Music = {
   found: 0,                   // songs found so far while a folder is being read
   pendingAt: null,            // seconds into the song where it will start, until the audio has got there (then null)
   from: 0,                    // where in the song listening started (not 0 after a refresh)
+  soundFrom: 0,               // where the check for a silent sound track counts from (moves with every jump)
+  len: { path: '', secs: 0 }, // how long the current song is, also while it is not opened yet (after a refresh)
   savedT: 0,
   gain: 1,                    // the factor for the song playing now (loudness.js)
   fade: 0,                    // timer while the factor is moving
   job: Promise.resolve(),     // songs are measured one after the other
   listeners: [],
+  tickers: [],
 
   canPickFolder() { return typeof globalThis.showDirectoryPicker === 'function'; },
   settings() { return Save.data.music || (Save.data.music = { mode: 'shuffle', vol: 0.6, playing: true, had: false, src: 'theme' }); },
   onChange(fn) { this.listeners.push(fn); },
+  onTick(fn) { this.tickers.push(fn); },             // the song moved on (about 4 times a second)
   emit() { this.showInSystem(); for (const f of this.listeners) { try { f(); } catch {} } },
   playing() { return !!(this.audio && !this.audio.paused && this.list.current >= 0); },
   nowName() { const t = this.tracks[this.list.current]; return t ? t.name : ''; },
@@ -235,15 +239,20 @@ export const Music = {
       const at = this.pendingAt || 0;
       this.from = at > 0 && !(at > a.duration - 2) ? at : 0;
       if (this.from) a.currentTime = this.from;
+      this.soundFrom = this.from;
       this.pendingAt = null;
+      const t = this.tracks[this.list.current];
+      if (t) this.len = { path: t.path, secs: Number.isFinite(a.duration) ? a.duration : 0 };
+      this.emit();
     };
     a.ontimeupdate = () => {
-      if (this.pendingAt === null) this.from = Math.min(this.from, a.currentTime);
+      if (this.pendingAt === null) { this.from = Math.min(this.from, a.currentTime); this.soundFrom = Math.min(this.soundFrom, a.currentTime); }
+      for (const f of this.tickers) { try { f(); } catch {} }
       if (Math.abs(Date.now() - this.savedT) > 2000) this.remember();
       // a sound track in a format this browser can't decode (AC-3, ALAC...) also "plays" in silence; Chrome and Safari
       // say how much sound they decoded
       const t = this.tracks[this.list.current];
-      if (t && this.pendingAt === null && a.currentTime - this.from > 2 && a.webkitAudioDecodedByteCount === 0 && /\.(mp4|m4a|webm)$/i.test(t.path)) this.skipSilent(t);
+      if (t && this.pendingAt === null && a.currentTime - this.soundFrom > 2 && a.webkitAudioDecodedByteCount === 0 && /\.(mp4|m4a|webm)$/i.test(t.path)) this.skipSilent(t);
     };
     if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.remember());
     this.wireMediaKeys();
@@ -326,6 +335,22 @@ export const Music = {
 
   // which song, and how far in, for after a refresh
   position() { return this.pendingAt !== null ? this.pendingAt : this.audio ? this.audio.currentTime || 0 : 0; },
+  // the current song's length in seconds, 0 when it isn't known (yet)
+  duration() {
+    const t = this.tracks[this.list.current];
+    return t && this.len.path === t.path ? this.len.secs : 0;
+  },
+  // jump to a place in the current song (playing or paused)
+  seek(to) {
+    const len = this.duration();
+    if (!len || !Number.isFinite(to)) return;
+    to = Math.max(0, Math.min(len - 0.1, to));
+    if (this.pendingAt !== null || !this.url) this.pendingAt = to;      // not opened yet: it will start there
+    else { this.audio.currentTime = to; this.from = 0; this.soundFrom = to; }
+    this.remember();
+    this.emit();
+  },
+  seekBy(d) { this.seek(this.position() + d); },
   remember() {
     const t = this.tracks[this.list.current];
     if (!t) return;
@@ -334,7 +359,7 @@ export const Music = {
     // one entry for the theme and one for the player's songs, so going back to either finds its place
     const key = this.nowKey(), all = this.nowAll();
     if (key !== '#theme') for (const k of Object.keys(all)) if (k !== key && k !== '#theme') delete all[k];   // (one folder of the player's)
-    all[key] = { path: t.path, at: Math.round(this.position() * 10) / 10, before };
+    all[key] = { path: t.path, at: Math.round(this.position() * 10) / 10, len: Math.round(this.duration() * 10) / 10, before };
     try { localStorage.setItem(NOW_KEY, JSON.stringify(all)); } catch {}
   },
   nowAll() {
@@ -350,7 +375,7 @@ export const Music = {
     const where = new Map(this.tracks.map((t, i) => [t.path, i]));
     if (!where.has(o.path)) return null;         // another folder, or the song is gone
     const before = (Array.isArray(o.before) ? o.before : []).filter(p => where.has(p)).map(p => where.get(p));
-    return { i: where.get(o.path), at: Number.isFinite(o.at) && o.at > 0 ? o.at : 0, before };
+    return { i: where.get(o.path), at: Number.isFinite(o.at) && o.at > 0 ? o.at : 0, len: Number.isFinite(o.len) && o.len > 0 ? o.len : 0, before };
   },
 
   nowKey() { return this.isTheme ? '#theme' : this.folder; },
@@ -451,7 +476,7 @@ export const Music = {
     this.state = tracks.length ? state : 'none';
     this.pendingAt = null;
     const back = this.recall();
-    if (back) { this.list.restore(back.i, back.before); this.pendingAt = back.at; }
+    if (back) { this.list.restore(back.i, back.before); this.pendingAt = back.at; this.len = { path: tracks[back.i].path, secs: back.len }; }
     if (tracks.length && !this.isTheme) { this.settings().had = true; Save.write(); }
     this.emit();
     if (!tracks.length || !autoplay) return;    // (paused before the refresh: the same song is ready, still paused)
@@ -512,10 +537,10 @@ export const Music = {
     this.emit();
   },
   next() { if (this.tracks.length && !this.isTheme) { this.dir = 1; this.play(this.list.next(this.settings().mode)); } },
-  prev() {
+  prev(straight = false) {      // straight (the A key): the previous song at once, also from the middle of this one
     if (!this.tracks.length || this.isTheme) return;
     // like any player: more than 3 s into a song, start it again first (3 s of listening: not right after a refresh)
-    if (this.audio && this.url && this.pendingAt === null && this.audio.currentTime - this.from > 3) { this.audio.currentTime = 0; this.from = 0; return; }
+    if (!straight && this.audio && this.url && this.pendingAt === null && this.audio.currentTime - this.from > 3) { this.seek(0); return; }
     this.dir = -1;
     this.play(this.list.prev(this.settings().mode));
   },

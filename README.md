@@ -199,6 +199,8 @@ Watch for the **PULL UP** warning.
   - Your own songs are remembered. **Game theme** switches to the theme and **My songs** back to your songs, in the
     Music window (its folder button becomes My songs while the theme plays) and on the pause screen. After a refresh, My songs needs Chrome or Edge (other browsers can't keep a
     folder, so you choose it again).
+  - **Progress bar** in the Music window and on the pause screen: click or drag to move in the song. There (not while
+    flying) `←` / `→` go back / forward 5 seconds, and `A` / `D` play the previous / next song.
   - **Search** by song or folder name in the Music window; click a song to play it.
   - **After a refresh** the same song goes on where it was (browsers that can't remember the folder ask for it again
     first). Only this browser remembers which song.
@@ -408,6 +410,7 @@ js/effects.js     explosions, missile trails, muzzle flashes
 js/sound.js       all sound (Web Audio, generated in the browser)
 js/music.js       background music player (local files, playlists, next/prev, media keys)
 music/theme.mp3   the game's theme
+js/seekbar.js     the song's progress bar and the music keys
 js/loudness.js    measures how loud a song is, to even them out
 js/gamepad.js     game controllers
 js/sky.js         gradient sky, clouds and sun (high graphics)

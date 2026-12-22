@@ -526,6 +526,10 @@
   .mSong span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mSong small{flex:0 1 auto;max-width:40%;font-size:11px;font-weight:400;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mMore{font-size:12px;color:var(--dim);padding:8px}
+  .mSeek{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .mSeek input{flex:1;min-width:0;height:22px;margin:0;accent-color:var(--accent);cursor:pointer} .mSeek input:disabled{cursor:default;opacity:.5}
+  .mSeek input.padPick{outline:3px solid var(--gold);outline-offset:1px;border-radius:6px} .mKeys{font-size:11.5px;color:var(--dim);margin-top:4px}
+  body.touch #pauseMenu :is(.pVol,.mSeek,#pauseNote){margin-top:4px}
   .pVol{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12.5px;color:var(--dim)} .pVol span{width:90px;text-align:left}
   .pVol input{flex:1;min-width:0;accent-color:var(--accent)} .pVol input.padPick{outline:3px solid var(--gold);outline-offset:3px;border-radius:6px}
   #pauseMusic{display:none;align-items:center;gap:6px;margin-top:12px;font-size:12.5px;color:var(--dim)}
@@ -634,9 +638,10 @@
       <div class="pVol" id="pmVolRow" style="display:none"><span>Music</span><input id="pmVol" type="range" min="0" max="100" step="1"></div>
       <div id="pauseMusic"><span id="pmName"></span>
         <button id="pmPrev" class="hgBtn" title="Previous">&#9198;</button><button id="pmPlay" class="hgBtn" title="Play / pause">&#9654;</button><button id="pmNext" class="hgBtn" title="Next">&#9197;</button><button id="pmSource" class="hgBtn"></button></div>
+      <div class="mSeek" id="pmSeekRow" style="display:none"><span id="pmSeekT">0:00</span><input id="pmSeek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Position in the song" disabled><span id="pmSeekD">-:--</span></div>
       <div id="pauseNote"></div>
       <div id="pausePerf"></div>
-      <div class="keysOnly" style="font-size:11.5px;color:var(--dim);margin-top:8px"><span class="keyHelp">Esc or P: resume</span><span class="padHelp">B or Start: resume</span></div>
+      <div class="keysOnly" style="font-size:11.5px;color:var(--dim);margin-top:8px"><span class="keyHelp">Esc or P: resume<span id="pmKeys" style="display:none"> &nbsp;·&nbsp; &larr; / &rarr;: song 5 s &nbsp;·&nbsp; A / D: previous / next song</span></span><span class="padHelp">B or Start: resume</span></div>
     </div>
     <div id="pauseCount">3</div>
   </div>
@@ -927,6 +932,8 @@
     <div class="hgHead" style="margin-top:14px">NOW PLAYING</div>
     <div id="hgMusicNow">-</div>
     <div id="hgMusicNote"></div>
+    <div class="mSeek"><span id="hgSeekT">0:00</span><input id="hgSeek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Position in the song" disabled><span id="hgSeekD">-:--</span></div>
+    <div class="keysOnly mKeys">&larr; / &rarr;: 5 seconds &nbsp;·&nbsp; A / D: previous / next song</div>
     <div class="shRow mBtns">
       <button id="hgMusicPrev" class="hgBtn" title="Previous">&#9198;</button>
       <button id="hgMusicPlay" class="hgBtn" title="Play / pause">&#9654;</button>
@@ -1005,7 +1012,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-12-19c';
+  window.__EXPECT_BUILD = '2026-12-22a';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.
@@ -1059,7 +1066,7 @@
   (function () {
     var MODULES = ['main', 'config', 'terrain', 'plane', 'weapons', 'enemies', 'waves', 'hud', 'hangar',
                    'parts', 'spec', 'partMesh', 'struts', 'pick', 'blueprint', 'save', 'powerups', 'tutorial', 'leaderboard', 'weather', 'maps', 'touch', 'gamepad',
-                   'net', 'coop', 'lobby', 'view', 'versus', 'share', 'ladder', 'autopilot', 'planetest', 'duel', 'rand', 'quality', 'sound', 'effects', 'sky', 'aiprompt', 'presettests', 'music', 'loudness', 'wingman'];
+                   'net', 'coop', 'lobby', 'view', 'versus', 'share', 'ladder', 'autopilot', 'planetest', 'duel', 'rand', 'quality', 'sound', 'effects', 'sky', 'aiprompt', 'presettests', 'music', 'seekbar', 'loudness', 'wingman'];
     var imports = { three: 'https://unpkg.com/three@0.169.0/build/three.module.js' };
     MODULES.forEach(function (m) {
       imports['./js/' + m + '.js'] = './js/' + m + '.js?v=' + window.__EXPECT_BUILD;

@@ -21,6 +21,7 @@ import { BIOMES, BIOME_KEYS } from './terrain.js';
 import { mapForDay, randomMap, mapLabel, dayString } from './maps.js';
 import { testPlane, duelSeries, sliced, mulberry32, planeKey, TEST_VERSION, GRADES } from './planetest.js';
 import { PRESET_TESTS } from './presettests.js';
+import { wireSeek, musicKey, releaseKeys } from './seekbar.js';
 import { Music, searchTracks, trackFolder, MAX_TRACKS } from './music.js';
 
 const MUSIC_MODE_BTN = { hgMusicOne: 'one', hgMusicOrder: 'order', hgMusicShuffle: 'shuffle' };   // the Music window's mode buttons
@@ -423,6 +424,7 @@ export class Hangar {
     for (const box of ['hgRunsBox', 'hgBoardBox', 'hgPilotBox', 'hgCoopBox', 'hgInstallBox', 'hgShareBox', 'hgAiBox', 'hgMusicBox', 'hgDuelBox', 'hgBackupBox']) {
       if (this.$(box).style.display === 'block') {
         if (k === 'escape') this.$(box).style.display = 'none';
+        else if (box === 'hgMusicBox') musicKey(e);
         return;
       }
     }
@@ -693,6 +695,8 @@ export class Hangar {
     this.$('hgMusicNext').onclick = () => Music.next();
     for (const [id, mode] of Object.entries(MUSIC_MODE_BTN)) this.$(id).onclick = () => Music.setMode(mode);
     this.$('hgMusicVol').oninput = () => Music.setVol(this.$('hgMusicVol').value / 100);
+    releaseKeys(this.$('hgMusicVol'));
+    wireSeek(this.$('hgSeek'), this.$('hgSeekT'), this.$('hgSeekD'));
     const find = this.$('hgMusicFind');
     find.oninput = () => { this.renderSongs(); this.$('hgMusicList').scrollTop = 0; };
     find.onkeydown = e => {                              // Enter: play the first match (not while an IME is still composing)
