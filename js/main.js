@@ -1289,7 +1289,8 @@ function loop(now) {
     hangar.update(dt);
     // a window (leaderboard, stats, ...) covers the plane: stop drawing it, so scrolling the window stays smooth on
     // phones (the screen keeps the last picture)
-    if (!hangar.modalOpen()) renderer.render(hangar.scene, hangar.camera);
+    // (one more picture when the theme or the size changed behind the window: hangar.stale)
+    if (!hangar.modalOpen() || hangar.stale) { renderer.render(hangar.scene, hangar.camera); hangar.stale = false; }
   } else {
     if (paused) {
       if (paused.count !== null) {                  // 3-2-1, then go

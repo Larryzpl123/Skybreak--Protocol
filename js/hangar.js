@@ -303,6 +303,7 @@ export class Hangar {
   }
 
   resize() {
+    this.stale = true;                       // (resizing also clears the picture)
     this.camera.aspect = (View.w || innerWidth) / (View.h || innerHeight);
     this.camera.updateProjectionMatrix();
   }
@@ -656,6 +657,7 @@ export class Hangar {
     this.$('hangar').classList.toggle('light', light);
     const app = this.$('app'); if (app) app.classList.toggle('light', light);   // the in-game menus follow (index.html #app.light)
     this.scene.background = new THREE.Color(light ? 0xdde5ec : 0x121a24);
+    this.stale = true;                       // draw it once even behind an open window (main.js)
     this.setGrid(light);
     this.hoverBox.material.color = new THREE.Color(light ? 0x1d2b38 : 0xffffff);
     const b = this.$('hgTheme');
