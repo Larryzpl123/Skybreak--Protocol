@@ -63,6 +63,8 @@ const pieces = x => lookup(x) ?? (/<\d/.test(x) ? x.split(/(<\/?\d+\/?>)/).map(y
 function find(s) {
   if (exact.has(s)) return exact.get(s);
   if (upper.has(s)) return upper.get(s);               // (plane names and such in the big messages)
+  const low = s[0].toLowerCase() + s.slice(1);         // a description that starts a line gets a capital letter
+  if (exact.has(low)) return exact.get(low);
   for (const p of patterns) {
     const m = p.re.exec(s);
     if (!m) continue;

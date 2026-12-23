@@ -41,7 +41,7 @@ export const ZH = [
   ['WAVE CLEAR +{0} HP', '本波清空 机体 +{0}'], ['BOSS AT 50% · SUPPLY DROP', 'BOSS 半血 · 补给空投'], ['BOSS DOWN!', 'BOSS 击落！'],
   ['CRASHED · TRY AGAIN', '坠毁 · 再来一次'], ['CONTROLLER CONNECTED', '手柄已连接'],
   ['Controller connected. START: sortie (building needs the mouse)', '手柄已连接。按 START 出击（搭飞机还是要用鼠标）'],
-  ['KAMIKAZE DRONES', '自爆无人机'], ['a blinking marker is diving at you: shoot it or break hard', '闪烁的标记正朝你俯冲：打掉它，或者急转躲开'],
+  ['{0} + {1}', '{0} + {1}'], ['KAMIKAZE DRONES', '自爆无人机'], ['a blinking marker is diving at you: shoot it or break hard', '闪烁的标记正朝你俯冲：打掉它，或者急转躲开'],
   ['HEAVY BOMBER', '重型轰炸机'], ['tough, but always drops a power-up', '很硬，但一定掉道具'],
   ['ACE', '王牌'], ['dodges when you aim at it; lead your shots', '你一瞄它就躲，要打提前量'],
   ['SHIELD CARRIER', '护盾母机'], ['shields nearby enemies; kill it first', '给附近敌机上护盾，先打它'],
@@ -53,7 +53,7 @@ export const ZH = [
   ['REPAIR +{0}', '维修 +{0}'], ['MISSILES +3', '导弹 +3'], ['MISSILE PAIRS! (every other launch fires two)', '双发导弹！（每隔一次发射打两枚）'], ['TWIN CANNON!', '双管机炮！'],
   ['RAPID MISSILES!', '导弹速射！'], ['RAPID FIRE!', '速射！'], ['SHIELD! (blocks {0} damage)', '护盾！（可挡 {0} 伤害）'], ['AFTERBURNER!', '加力燃烧！'], ['FOCUS! (enemies slowed)', '专注！（敌人变慢）'],
   ['PIERCING ROUNDS!', '穿甲弹！'], ['WINGMAN! (a friendly plane joins you)', '僚机！（一架友机加入）'], ['EMP! {0} bullets wiped, {1} enemies hit', 'EMP！清掉 {0} 发子弹，击中 {1} 架敌机'],
-  ['SHIELD {0}', '护盾 {0}'], ['TWIN {0}s', '双管 {0}秒'], ['RAPID {0}s', '速射 {0}秒'], ['PAIRS {0}s', '双发 {0}秒'], ['RAPID M {0}s', '导弹速射 {0}秒'], ['BURNER {0}s', '加力 {0}秒'],
+  ['SHIELD {0#}', '护盾 {0}'], ['TWIN {0}s', '双管 {0}秒'], ['RAPID {0}s', '速射 {0}秒'], ['PAIRS {0}s', '双发 {0}秒'], ['RAPID M {0}s', '导弹速射 {0}秒'], ['BURNER {0}s', '加力 {0}秒'],
   ['FOCUS {0}s', '专注 {0}秒'], ['PIERCE {0}s', '穿甲 {0}秒'], ['WINGMAN {0}s', '僚机 {0}秒'],
 
   /* ---------- pause ---------- */
@@ -152,6 +152,7 @@ export const ZH = [
   ['The computer pilot flies it: waves, and duels against the sample planes. A few seconds. Once the plane has flown on the boards, its grades go on the Planes board.', '电脑飞行员来飞：打波次，再和样机对决。只要几秒。这架飞机上过榜之后，评级会进飞机榜。'],
   ['Waves: reaches wave {0} on average · Duels: wins {1}% of its duels against the 10 sample planes', '波次：平均打到第 {0} 波 · 对决：对 10 架样机的胜率 {1}%'],
   ['Waves: reaches wave {0} on average · Duels: wins {1}% of its duels against the 10 sample planes (click to show or hide)', '波次：平均打到第 {0} 波 · 对决：对 10 架样机的胜率 {1}%（点一下显示或隐藏）'],
+  ['{0} (click to show or hide)', '{0}（点一下显示或隐藏）'],
   ['Fix the plane first (it has to be able to fly).', '先把飞机修好（得能飞起来）。'],
   ['LOAD', '负载'], ['Creative mode: OFF', '创造模式：关'], ['Creative mode: ON', '创造模式：开'],
   ['No load limit and no build area limit. Planes over the normal budget or area go on the Creative board instead of the normal ones.', '没有负载上限，也没有搭建范围限制。超出普通限制的飞机上创造榜，不上普通榜。'],
@@ -187,6 +188,7 @@ export const ZH = [
   /* ---------- your runs ---------- */
   ['YOUR RECENT RUNS', '你最近的战绩'], ['newest first · runs under 30 s left out', '最新的在前 · 不到 30 秒的不算'], ['YOUR RECENT RUNS <1>newest first · runs under 30 s left out</1>', '你最近的战绩 <1>最新的在前 · 不到 30 秒的不算</1>'],
   ['Close', '关闭'], ['Copy as text', '复制成文字'], ['No runs yet. Every run longer than 30 seconds shows up here.', '还没有战绩。超过 30 秒的每一局都会出现在这里。'],
+  ['Enemy fire {0#}', '敌方火力 {0}'], ['Collisions {0#}', '碰撞 {0}'], ['Drones {0#}', '无人机 {0}'], ['Terrain {0#}', '地形 {0}'],
   ['best score', '最高得分'], ['best wave', '最高波次'], ['runs', '局数'], ['Drones', '无人机'], ['Terrain', '地形'], ['{0} {1}%', '{0} {1}%'],
   ['Wave', '波次'], ['Time', '时间'], ['Acc', '命中'], ['Died to', '死因'], ['Damage taken', '受到的伤害'], ['BEST WAVE PER PLANE', '每架飞机的最高波次'],
   ['{0} <1>wave {1}</1> <2>{2} run{3}</2>', '{0} <1>第 {1} 波</1> <2>{2} 局</2>'],
@@ -321,7 +323,7 @@ export const ZH = [
   ['LEAVING NOW COUNTS AS A LOSS', '现在离开算输'], ['You would be placed last and lose rating. Press {0!} again to leave anyway.', '你会排最后并扣分。还是要走就再按一次 {0}。'], ['PRESS {0!} AGAIN TO LEAVE THE MATCH', '再按一次 {0} 离开对战'], ['PRESS {0!} AGAIN TO LEAVE CO-OP', '再按一次 {0} 退出合作'], ['Tap again: counts as a loss', '再点一次：算输'],
   ['BACK IN THE FIGHT', '重新加入战斗'], ['BACK IN THE AIR', '重新起飞'], ['Your game', '你的游戏'], ["{0!}'s game", '{0} 的游戏'], ['{0} is in the background.', '{0}切到了后台。'], ['{0} s to come back, or it counts as leaving (a loss).', '{0} 秒内回来，否则算离开（输）。'],
   ['{0} · first to {1}', '{0} · 先到 {1} 杀'], ['YOU SHOT DOWN {0!}', '你击落了 {0}'], ['VICTORY', '胜利'], ['MATCH OVER', '比赛结束'], ['{0!} reached {1} kills', '{0} 拿到 {1} 杀'], ['Time is up', '时间到'], ['Everyone else left', '其他人都走了'],
-  ['{0!} left the match (counts as a loss)', '{0} 离开了对战（算输）'], ['Your game was in the background for over {0} s: that counts as leaving (a loss)', '你的游戏在后台超过 {0} 秒：算离开（输）'], ['Kills', '击杀'], ['Deaths', '阵亡'],
+  ['{0!} and {1!} left the match (counts as a loss)', '{0} 和 {1} 离开了对战（算输）'], ['{0!} left the match (counts as a loss)', '{0} 离开了对战（算输）'], ['Your game was in the background for over {0} s: that counts as leaving (a loss)', '你的游戏在后台超过 {0} 秒：算离开（输）'], ['Kills', '击杀'], ['Deaths', '阵亡'],
   ['unrated match', '不计分对战'], ['Not rated: missing pilot number', '不计分：缺飞行员编号'], ['missing pilot number', '缺飞行员编号'], ['Rating: sending the result...', '评分：正在提交结果…'], ['Rating: leaderboard offline', '评分：排行榜离线'], ['leaderboard offline', '排行榜离线'],
   ['Not rated: a pilot took far more hits than a plane can survive', '不计分：有飞行员挨的打远超飞机能承受的'], ['Not rated: this group already played 10 rated matches today', '不计分：你们这组今天已经打了 10 场计分赛'],
   ['Rating {0} ({1}) · {2} win{3} in {4} match{5}', '评分 {0}（{1}）· {4} 场 {2} 胜'], ["Rating: waiting for another pilot's game to confirm the result (it counts once two agree)", '评分：等另一位飞行员的游戏确认结果（两边一致才算）'], ['Rating: {0}', '评分：{0}'], ['Waiting for the host to start a rematch', '等房主再开一场'],
