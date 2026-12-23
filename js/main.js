@@ -1242,7 +1242,7 @@ function render(dt) {
 
   // (counted down here where it is used, not in update(): update stops at game over, and a shake started by the
   // hit that ended the run used to stay on for good, the plane jittering behind the results)
-  if (shakeT > 0) {
+  if (shakeT > 0 && !paused) {
     const s = shakeT * 6;
     camera.position.x += (Math.random() - 0.5) * s;
     camera.position.y += (Math.random() - 0.5) * s;
@@ -1256,7 +1256,8 @@ function render(dt) {
 
   skyDome.update(dt, camera);
   updateWorldView(camera);                      // wrap-around maps: the neighbouring copies of the ground under the camera
-  if (Weather.shake > 0.25) shakeT = Math.max(shakeT, 0.08 * Weather.shake);   // the Gusts weather: a little camera shake
+  // (not while the weather stands still, paused or game over: a gust caught in the middle shook the picture for good)
+  if (Weather.shake > 0.25 && !paused && !gameOver) shakeT = Math.max(shakeT, 0.08 * Weather.shake);   // the Gusts weather: a little camera shake
   renderer.render(scene, camera);
 }
 

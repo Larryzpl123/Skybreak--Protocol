@@ -60,7 +60,7 @@ export const ZH = [
   ['PAUSED', '已暂停'], ['Resume', '继续'], ['Restart', '重新开始'], ['End run', '结束本局'], ['Back to the hangar', '回机库'], ['Skip training', '跳过训练'],
   ['Click again to restart', '再点一次重新开始'], ['Click again to end the run', '再点一次结束本局'],
   ['Sound: ON', '音效：开'], ['Sound: OFF', '音效：关'], ['Controller: stick up = climb', '手柄：摇杆往上 = 爬升'], ['Controller: stick back (down) = climb', '手柄：摇杆往后（下）= 爬升'],
-  ['Sound effects', '音效'], ['Music', '音乐'], ['Previous', '上一首'], ['Next', '下一首'], ['Play / pause', '播放 / 暂停'], ['Position in the song', '歌曲进度'],
+  ['Sound effects', '音效'], ['Music', '音乐'], ['Previous song', '上一首'], ['Next song', '下一首'], ['Play / pause', '播放 / 暂停'], ['Position in the song', '歌曲进度'],
   ['Esc or P: resume', 'Esc 或 P：继续'], ['· ← / →: song 5 s · A / D: previous / next song', '· ← / →：前后 5 秒 · A / D：上一首 / 下一首'], ['B or Start: resume', 'B 或 Start：继续'],
   ['Wave {0} · score {1}', '第 {0} 波 · 得分 {1}'], ["Wave {0} · score {1} · today's map (ranked)", '第 {0} 波 · 得分 {1} · 今日地图（计入排名）'], ["· today's map (ranked)", '· 今日地图（计入排名）'],
   ['AI Ladder · level {0} · you {1} - {2} AI', 'AI 天梯 · 第 {0} 关 · 你 {1} - {2} AI'], ['Test flight', '试飞'], ['Training', '训练'],
@@ -119,7 +119,7 @@ export const ZH = [
   ['Training complete! Next: the hangar, where you build your own plane.', '训练完成！接下来是机库，在那里搭你自己的飞机。'],
 
   /* ---------- hangar tips ---------- */
-  ['Skip tips', '跳过提示'], ['Got it', '知道了'],
+  ['Skip tips', '跳过提示'], ['Next', '下一步'], ['Got it', '知道了'],
   ['This is the <1>hangar</1>. The plane in the middle is the one you will fly.', '这里是<1>机库</1>。中间那架就是你要飞的飞机。'],
   ['This is the <1>hangar</1>. The plane on the grid is the one you will fly.', '这里是<1>机库</1>。网格上那架就是你要飞的飞机。'],
   ['Pick a part on the left, then <1>tap</1> a face of the plane to attach it. Turn on <2>Remove</2> (top) to tap parts away. <3>Drag</3> to turn the view, <4>pinch</4> to zoom.', '在左边选一个零件，再<1>点</1>飞机的一个面装上去。打开顶部的<2>拆除</2>，就可以点零件拆掉。<3>拖动</3>转视角，<4>双指捏合</4>缩放。'],

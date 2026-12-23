@@ -40,7 +40,7 @@ for (const [en, zh] of ZH) {
     len += p.length;
     return p.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
   }).join('');
-  patterns.push({ re: new RegExp(`^${re}$`), zh, raw, len });
+  patterns.push({ re: new RegExp(`^${re}$`), zh, raw, len: len + (key.match(/<\d/g) || []).length });
 }
 patterns.sort((a, b) => b.len - a.len);               // the most specific one first
 
