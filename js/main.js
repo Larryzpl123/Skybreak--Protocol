@@ -37,6 +37,7 @@ import { standings } from './versus.js';
 import { Duelist, Ladder, ladderMap } from './ladder.js';
 import { Music } from './music.js';
 import { wireSeek, musicKey, releaseKeys, SEEK_STEP } from './seekbar.js';
+import { sourceHTML } from './i18n.js';
 
 // Load the save first (save.txt or browser storage); the best score and the last hangar plane come from here
 await Save.load();
@@ -604,7 +605,7 @@ function overButtons() {
     $('overKeys').innerHTML = `<b>R</b> ${won ? 'next level' : 'try this level again'} &nbsp;·&nbsp; <b>H</b> hangar`;
   }
 }
-const SOLO_KEYS = document.getElementById('overKeys').innerHTML;
+const SOLO_KEYS = sourceHTML(document.getElementById('overKeys'));
 let leaveAskT = 0;
 const leaveKey = () => (pad.active ? 'Start' : 'Esc');
 // Leaving: co-op and unrated versus leave on the second press. A rated versus match can't really be locked
@@ -1154,7 +1155,7 @@ function updateVsBoard() {
   const rows = standings(vs.rows.map(r => ({ ...r })));
   const feed = vs.feed && vs.clock - vs.feed.t < 4 ? `<div class="vsFeed">${escHtml(vs.feed.text)}</div>` : '';
   const html = `<div class="vsTime">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} &nbsp;·&nbsp; first to ${CFG.versus.killsToWin}</div>` +
-    rows.map(r => `<div class="vsRow${r.peer === me ? ' me' : ''}"><span>${r.place}</span>${escHtml(r.name)}${r.left ? ' <span class="vsLeft">left</span>' : ''}<b>${r.kills}</b><i>${r.deaths}</i></div>`).join('') + feed;
+    rows.map(r => `<div class="vsRow${r.peer === me ? ' me' : ''}"><span>${r.place}</span>${escHtml(r.name)}${r.left ? ' <span class="vsLeft" data-zh="已离开">left</span>' : ''}<b>${r.kills}</b><i>${r.deaths}</i></div>`).join('') + feed;
   if (html !== vsBoardHtml) { el.innerHTML = html; vsBoardHtml = html; }
 }
 const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1182,7 +1183,7 @@ function onVersusOver(m) {
     away: `Your game was in the background for over ${CFG.versus.awayLimit} s: that counts as leaving (a loss)` }[m.reason] || '';
   $('finalCause').textContent = why;
   $('vsTable').innerHTML = '<tr><th>#</th><th>Pilot</th><th>Kills</th><th>Deaths</th></tr>' + m.rows.map(r =>
-    `<tr class="${r.peer === me ? 'me' : ''}"><td>${r.place}</td><td>${escHtml(r.name)}${r.left ? ' <span class="vsLeft">left</span>' : ''}</td><td>${r.kills}</td><td>${r.deaths}</td></tr>`).join('');
+    `<tr class="${r.peer === me ? 'me' : ''}"><td>${r.place}</td><td>${escHtml(r.name)}${r.left ? ' <span class="vsLeft" data-zh="已离开">left</span>' : ''}</td><td>${r.kills}</td><td>${r.deaths}</td></tr>`).join('');
   const elo = $('vsElo');
   const result = coop.vs.result();
   if (!m.ranked) elo.textContent = `Not rated: ${m.why || 'unrated match'}`;

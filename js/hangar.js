@@ -23,6 +23,7 @@ import { testPlane, duelSeries, sliced, mulberry32, planeKey, TEST_VERSION, GRAD
 import { PRESET_TESTS } from './presettests.js';
 import { wireSeek, musicKey, releaseKeys } from './seekbar.js';
 import { Music, searchTracks, trackFolder, MAX_TRACKS } from './music.js';
+import { t, getLang, setLang, onLang, dateLocale } from './i18n.js';
 
 const MUSIC_MODE_BTN = { hgMusicOne: 'one', hgMusicOrder: 'order', hgMusicShuffle: 'shuffle' };   // the Music window's mode buttons
 
@@ -54,11 +55,11 @@ export function runsHtml(s) {
 }
 
 /* ---------- Online leaderboard view ---------- */
-const fmtDay = day => new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const fmtDay = day => new Date(day + 'T12:00:00Z').toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
 const fmtDate = ms => {
   const d = new Date(ms);
   const same = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString('en-US', same ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+  return d.toLocaleDateString(dateLocale(), same ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 };
 // a pilot who hasn't locked in a callsign yet may still change it: say so, so nobody gets confused
 // the pilot's backup code: number + secret token (the server only keeps a hash of the token)
@@ -117,7 +118,7 @@ function creativeBoardHtml(res, myId) {
   if (!res.rows.length && !(me && me.rank)) return you + '<div class="rsEmpty">No Creative runs yet.</div>';
   let rows = placeMe(res.rows, me).map(r => creativeRow(r, r.id === myId)).join('');
   if (me && me.rank && me.rank > res.rows.length + 1) rows += `<tr class="rsGap"><td colspan="7">...</td></tr>` + creativeRow(me, true);
-  return you + `<table class="rsTable"><thead><tr><th>#</th><th>Pilot</th><th>Score</th><th>Wave</th><th>Load</th><th>Survived</th><th>Date</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return you + `<table class="rsTable"><thead><tr><th>#</th><th>Pilot</th><th>Score</th><th>Wave</th><th data-zh="负载">Load</th><th>Survived</th><th>Date</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 // AI Ladder board: the highest level each pilot has cleared
@@ -670,6 +671,19 @@ export class Hangar {
     this.applyTheme();
   }
 
+  // EN / 中文: like the theme, it follows the system until this is pressed, then the pick is kept (i18n.js)
+  wireLang() {
+    const b = this.$('hgLang');
+    const show = () => {
+      b.textContent = getLang() === 'zh' ? '中文' : 'EN';
+      b.title = getLang() === 'zh' ? '语言：中文。点一下换成 English' : 'Language: English. Click for 中文';
+      this.stale = true;                     // (the panels may have changed size)
+    };
+    b.onclick = () => setLang(getLang() === 'zh' ? 'en' : 'zh');
+    onLang(show);
+    show();
+  }
+
   // the Sound button shows the current state, like the theme button: a speaker, or a crossed-out speaker when muted
   refreshSound() {
     const b = this.$('hgSound'), on = Sound.on();
@@ -723,7 +737,7 @@ export class Hangar {
     const SHOW = 1000, hits = searchTracks(Music.tracks, q), top = list.scrollTop;
     list.innerHTML = hits.slice(0, SHOW).map(i => {
       const t = Music.tracks[i], dir = trackFolder(t);
-      return `<button class="mSong${i === cur ? ' on' : ''}${t.silent ? ' mute' : ''}" data-i="${i}"><span>${esc(t.name)}</span>${t.silent ? '<small>no sound</small>' : ''}${dir ? `<small>${esc(dir)}</small>` : ''}</button>`;
+      return `<button class="mSong${i === cur ? ' on' : ''}${t.silent ? ' mute' : ''}" data-i="${i}"><span data-raw>${esc(t.name)}</span>${t.silent ? '<small>no sound</small>' : ''}${dir ? `<small data-raw>${esc(dir)}</small>` : ''}</button>`;
     }).join('') + (hits.length > SHOW ? `<div class="mMore">${hits.length - SHOW} more: search to find them</div>` : hits.length ? '' : '<div class="mMore">No song with that name.</div>');
     list.scrollTop = top;
   }
@@ -1199,6 +1213,7 @@ export class Hangar {
     gfx();
     this.$('hgGfx').onclick = () => { Quality.cycle(); gfx(); };
     this.$('hgTheme').onclick = () => this.toggleTheme();
+    this.wireLang();
     this.applyTheme();
     Quality.onChange(gfx);
     this.$('hgBackupCopy').onclick = () => this.copyBackup();
@@ -1216,7 +1231,7 @@ export class Hangar {
     // My planes
     this.$('hgSaveMine').onclick = () => {
       const suggest = this.bp.name && this.bp.name !== 'Custom' ? this.bp.name : 'My Plane';
-      const name = (typeof prompt === 'function') ? prompt('Name this plane:', suggest) : suggest;
+      const name = (typeof prompt === 'function') ? prompt(t('Name this plane:'), suggest) : suggest;
       if (name === null) return;
       const r = Save.savePlane(this.bp, name);
       if (!r.ok) { this.toast(r.reason); return; }
@@ -1236,7 +1251,7 @@ export class Hangar {
     this.$('hgDelMine').onclick = () => {
       const name = this.$('hgMineSel').value;
       if (!name) { this.toast('No saved plane selected.'); return; }
-      if (typeof confirm === 'function' && !confirm(`Delete "${name}"?`)) return;
+      if (typeof confirm === 'function' && !confirm(t(`Delete "${name}"?`))) return;
       Save.deletePlane(name);
       this.refreshMine();
       this.toast(`Deleted: ${name}`, true);

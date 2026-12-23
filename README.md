@@ -21,6 +21,9 @@ python3 server.py 8765
 
 then open <http://localhost:8765>.
 
+**English / 中文:** the game follows your system's language. The **EN / 中文** button at the top of the hangar
+switches it, and your browser remembers the choice.
+
 > Opening `index.html` directly (as a `file://` page) will not work: three.js ships as ES modules,
 > which browsers block on `file://`. The local server fixes that, and it also writes your `save.txt`.
 
@@ -411,6 +414,8 @@ js/sound.js       all sound (Web Audio, generated in the browser)
 js/music.js       background music player (local files, playlists, next/prev, media keys)
 music/theme.mp3   the game's theme
 js/seekbar.js     the song's progress bar and the music keys
+js/i18n.js        the Chinese interface: finds each text on the page in js/zh.js
+js/zh.js          the Chinese texts
 js/loudness.js    measures how loud a song is, to even them out
 js/gamepad.js     game controllers
 js/sky.js         gradient sky, clouds and sun (high graphics)

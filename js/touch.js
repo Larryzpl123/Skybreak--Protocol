@@ -155,7 +155,7 @@ export class TouchControls {
     hold('tFire', 'fire'); hold('tMissile', 'missile'); hold('tThrUp', 'thrUp'); hold('tThrDown', 'thrDown');
 
     this.$('tMode').onclick = () => this.toggleTilt();
-    this.$('tRecenter').onclick = () => { this.calibrate(); this.flash('Level'); };
+    this.$('tRecenter').onclick = () => { this.calibrate(); this.flash('Leveled'); };
     this.$('tInvert').onclick = () => this.toggleInvert();
     this.$('tFlip').onclick = () => this.flipScreen();
 
