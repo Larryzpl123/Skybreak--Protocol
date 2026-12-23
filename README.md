@@ -22,7 +22,9 @@ python3 server.py 8765
 then open <http://localhost:8765>.
 
 **English / 中文:** the game follows your system's language. The **EN / 中文** button at the top of the hangar
-switches it, and your browser remembers the choice.
+switches it, and your browser remembers the choice. To send someone the game in one language, use the link
+<https://peilinzhong2008.github.io/Skybreak-Protocol/CN> or
+<https://peilinzhong2008.github.io/Skybreak-Protocol/EN> (capital letters).
 
 > Opening `index.html` directly (as a `file://` page) will not work: three.js ships as ES modules,
 > which browsers block on `file://`. The local server fixes that, and it also writes your `save.txt`.
