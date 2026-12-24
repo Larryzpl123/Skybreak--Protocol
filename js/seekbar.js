@@ -51,8 +51,8 @@ export function musicKey(e) {
   const k = e.key.toLowerCase(), arrow = k === 'arrowleft' || k === 'arrowright';
   if (!arrow && k !== 'a' && k !== 'd') return false;
   const t = e.target || {}, tag = t.tagName || '';
-  if (tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable || (tag === 'INPUT' && t.type !== 'range')) return false;   // typing
-  if (arrow && tag === 'INPUT' && !/Seek$/.test(t.id)) return false;      // a volume slider picked with the keyboard
+  if (tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable || (tag === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox')) return false;   // typing
+  if (arrow && t.type === 'range' && !/Seek$/.test(t.id)) return false;      // a volume slider picked with the keyboard
   if (e.preventDefault) e.preventDefault();
   // a key still held from steering when the game paused must not wind the song: only repeats of a press made here count
   if (!e.repeat) held = k;

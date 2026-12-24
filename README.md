@@ -212,6 +212,8 @@ Watch for the **PULL UP** warning.
   - **Even loudness:** each song is measured once in the background and its volume adjusted, so quiet and loud songs
     come out about the same. The music volume is in the Music window and on the pause screen. Near 100 % there is no
     room left to raise quiet songs, and tracks over 12 minutes are only measured if they are mp3s.
+  - **Skip silence** (a check box in the Music window, off at first): your songs start at their first sound and end
+    after their last one. Songs over 12 minutes play in full unless they are mp3s.
 - **Graphics: Auto / High / Low** in the hangar. High adds a gradient sky, clouds, the sun, smoke from explosions
   and longer missile trails. Auto uses High, measures the frame rate a few seconds into a flight, and switches
   this device to Low if it runs under 45 fps or stutters. The pause screen shows the frame rate and what Auto
@@ -418,7 +420,7 @@ music/theme.mp3   the game's theme
 js/seekbar.js     the song's progress bar and the music keys
 js/i18n.js        the Chinese interface: finds each text on the page in js/zh.js
 js/zh.js          the Chinese texts
-js/loudness.js    measures how loud a song is, to even them out
+js/loudness.js    measures how loud a song is, to even them out, and finds the silence at its ends
 js/gamepad.js     game controllers
 js/sky.js         gradient sky, clouds and sun (high graphics)
 js/quality.js     graphics setting and the frame-rate check

@@ -710,6 +710,7 @@ export class Hangar {
     this.$('hgMusicPrev').onclick = () => Music.prev();
     this.$('hgMusicNext').onclick = () => Music.next();
     for (const [id, mode] of Object.entries(MUSIC_MODE_BTN)) this.$(id).onclick = () => Music.setMode(mode);
+    this.$('hgMusicTrim').onchange = () => Music.setTrim(this.$('hgMusicTrim').checked);
     this.$('hgMusicVol').oninput = () => Music.setVol(this.$('hgMusicVol').value / 100);
     releaseKeys(this.$('hgMusicVol'));
     wireSeek(this.$('hgSeek'), this.$('hgSeekT'), this.$('hgSeekD'));
@@ -769,7 +770,8 @@ export class Hangar {
     const back = Music.canGoBack(), name = Music.saved ? Music.saved.folder : Music.mineName;
     this.$('hgMusicPick').textContent = back ? `\ud83d\udcc1 My songs${name ? ` (${name})` : ''}` : '\ud83d\udcc1 Choose a folder';
     this.$('hgMusicPick').title = back ? 'Back to your own songs (press again afterwards to choose another folder)' : 'Choose a folder of songs';
-    this.$('hgMusicModes').style.display = Music.isTheme ? 'none' : '';
+    this.$('hgMusicModes').style.display = this.$('hgMusicTrimRow').style.display = Music.isTheme ? 'none' : '';
+    this.$('hgMusicTrim').checked = !!s.trim;
     this.$('hgMusicNow').textContent = Music.nowName() || '-';
     this.$('hgMusicPlay').textContent = Music.playing() ? '\u23f8' : '\u25b6';
     for (const id of ['hgMusicPrev', 'hgMusicPlay', 'hgMusicNext']) this.$(id).disabled = !n || (id !== 'hgMusicPlay' && Music.isTheme);

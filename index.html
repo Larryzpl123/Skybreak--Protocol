@@ -227,6 +227,8 @@
   .overBtns{display:flex;gap:8px;margin-top:12px}
   .overBtns .hgBtn{font-size:14px;padding:9px 16px}
 
+  /* a laptop-sized window: the top bar a little tighter, so the last button (EN) is not cut off */
+  @media (max-width: 1400px) { #hangar #hgTop{gap:5px;padding-left:9px;padding-right:9px} #hgTop .hgBtn,#hgTop .hgSel,#hgRandom{font-size:12px;padding-left:8px;padding-right:8px} }
   /* ---------- small screens (phones sideways): compact hangar and death panel ---------- */
   @media (max-height: 520px), (max-width: 820px) {
     /* --safe-left / --safe-right (js/view.js): clear of the notch / Dynamic Island */
@@ -515,6 +517,7 @@
   #hgMusicStatus{font-size:12.5px;color:var(--dim);margin-top:8px;min-height:16px;line-height:1.45}
   #hgMusicNote{font-size:12.5px;font-weight:600;color:var(--warn);min-height:17px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #hgMusicNow{font-size:15px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mCheck{display:flex;align-items:center;gap:7px;margin:10px 0 2px;font-size:12.5px;color:var(--dim);cursor:pointer} .mCheck input{margin:0}
   .mBtns .hgBtn{font-size:15px;padding:6px 14px} .mModes .hgBtn{flex:1}
   .mVolL{font-size:12px;color:var(--dim)} #hgMusicVol{flex:1;accent-color:var(--accent)}
   /* controls on the left, the search and the song list on the right; one under the other where there is no room. With only
@@ -951,6 +954,7 @@
       <button id="hgMusicOrder" class="hgBtn" data-mode="order">In order</button>
       <button id="hgMusicShuffle" class="hgBtn" data-mode="shuffle">Shuffle</button>
     </div>
+    <label class="mCheck" id="hgMusicTrimRow"><input type="checkbox" id="hgMusicTrim"> Skip the silence at the start and end of songs</label>
     <div class="shRow"><span class="mVolL">Volume</span><input id="hgMusicVol" type="range" min="0" max="100" step="1"></div>
    </div><div class="mRight" id="hgMusicRight" style="display:none">
     <input id="hgMusicFind" type="search" placeholder="Search songs (Enter plays the first one)" autocomplete="off" spellcheck="false">
@@ -1021,7 +1025,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-12-22f';
+  window.__EXPECT_BUILD = '2026-12-23a';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.

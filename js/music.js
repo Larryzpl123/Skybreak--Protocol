@@ -14,13 +14,14 @@
 // After a refresh the same song goes on where it was: this browser's storage keeps which song, how far in, and the last
 // few before it (NOW_KEY; not in save.txt and never sent anywhere). .mp4 videos work too: only their sound is played.
 // Every song is played about equally loud (loudness.js): the player's volume times a factor for the song.
+// Skip silence (settings().trim, a check box): the player's songs start at their first sound and end after their last one.
 // Until the player picks their own songs, the game's own theme plays (music/theme.mp3, made by music/theme.js), on a
 // loop. Once they pick their own, those are remembered (settings().src = 'mine'); while a remembered folder can't be
 // read yet (Chrome wants a click, other browsers want it picked again), the theme plays meanwhile. Going to the theme
 // keeps the player's songs: My songs goes back to them (same visit: as they were; after a refresh: Chrome's folder).
 
 import { Save } from './save.js';
-import { gainFor, measure, known, keep, canMeasure } from './loudness.js';
+import { gainFor, measure, known, keep, knownQuiet, keepQuiet, canMeasure } from './loudness.js';
 
 export const AUDIO_EXT = /\.(mp3|mp4|m4a|aac|wav|ogg|oga|opus|flac|webm)$/i;
 export const MODES = ['one', 'order', 'shuffle'];
@@ -210,13 +211,15 @@ export const Music = {
   len: { path: '', secs: 0 }, // how long the current song is, also while it is not opened yet (after a refresh)
   savedT: 0,
   gain: 1,                    // the factor for the song playing now (loudness.js)
+  file: null,                 // the file playing now
+  quiet: null,                // the silence at its start and end, in seconds: [start, end]; null = not measured (yet)
   fade: 0,                    // timer while the factor is moving
   job: Promise.resolve(),     // songs are measured one after the other
   listeners: [],
   tickers: [],
 
   canPickFolder() { return typeof globalThis.showDirectoryPicker === 'function'; },
-  settings() { return Save.data.music || (Save.data.music = { mode: 'shuffle', vol: 0.6, playing: true, had: false, src: 'theme' }); },
+  settings() { return Save.data.music || (Save.data.music = { mode: 'shuffle', vol: 0.6, playing: true, had: false, src: 'theme', trim: false }); },
   onChange(fn) { this.listeners.push(fn); },
   onTick(fn) { this.tickers.push(fn); },             // the song moved on (about 4 times a second)
   emit() { this.showInSystem(); for (const f of this.listeners) { try { f(); } catch {} } },
@@ -228,7 +231,10 @@ export const Music = {
     const a = this.audio = new Audio();
     a.preload = 'auto';
     this.applyVol();
-    a.onended = () => { this.dir = 1; this.play(this.list.next(this.settings().mode, true)); };
+    a.onended = () => {
+      if (this.pendingAt !== null) return;     // (skipSilence already went on: the next song is being opened)
+      this.dir = 1; this.play(this.list.next(this.settings().mode, true));
+    };
     a.onerror = () => {                         // a file the browser can't play: skip it (and stop if none play)
       if (++this.fails >= Math.min(this.tracks.length, 8)) { this.fails = 0; this.emit(); return; }
       this.goOn();
@@ -236,16 +242,17 @@ export const Music = {
     a.onplaying = () => { this.fails = 0; this.emit(); };
     a.onpause = () => { this.remember(); this.emit(); };
     a.onloadedmetadata = () => {                // go to where the song was before a refresh
+      const t = this.tracks[this.list.current];
+      if (t) this.len = { path: t.path, secs: Number.isFinite(a.duration) ? a.duration : 0 };
       const at = this.pendingAt || 0;
-      this.from = at > 0 && !(at > a.duration - 2) ? at : 0;
+      this.from = Math.max(at > 0 && !(at > a.duration - 2) ? at : 0, this.ends()[0]);
       if (this.from) a.currentTime = this.from;
       this.soundFrom = this.from;
       this.pendingAt = null;
-      const t = this.tracks[this.list.current];
-      if (t) this.len = { path: t.path, secs: Number.isFinite(a.duration) ? a.duration : 0 };
       this.emit();
     };
     a.ontimeupdate = () => {
+      this.skipSilence();
       if (this.pendingAt === null) { this.from = Math.min(this.from, a.currentTime); this.soundFrom = Math.min(this.soundFrom, a.currentTime); }
       for (const f of this.tickers) { try { f(); } catch {} }
       if (Math.abs(Date.now() - this.savedT) > 2000) this.remember();
@@ -258,6 +265,20 @@ export const Music = {
     this.wireMediaKeys();
     return a;
   },
+
+  // Skip silence: how much to leave out at the start and the end of this song
+  ends() {
+    const [a, b] = this.settings().trim && !this.isTheme && this.quiet || [0, 0];
+    return a + b < this.duration() - 1 ? [a, b] : [0, 0];
+  },
+  // (as the song plays: this also catches a song that was measured only after it had started, and Repeat one)
+  skipSilence() {
+    const a = this.audio, [start, end] = this.ends();
+    if (this.pendingAt !== null || a.paused || !(start || end)) return;
+    if (a.currentTime < start - 0.1) this.jump(start);
+    else if (end && a.currentTime >= this.duration() - end) { if (a.loop) this.jump(start); else a.onended(); }
+  },
+  jump(to) { this.audio.currentTime = this.soundFrom = to; },
 
   // on past a file that can't play, the way the last skip went
   goOn() {
@@ -313,23 +334,27 @@ export const Music = {
     }, 50);
   },
   // Set the factor for the song that starts (measured before: at once; otherwise a typical one until it is measured),
-  // then measure the song that comes next, so that one starts right.
+  // then measure the song that comes next, so that one starts right. The silence at the ends is found on the way.
   level(file, load) {
     if (!canMeasure()) return;
     const mine = () => load === this.loads;
     this.setGain(gainFor(known(file)));
+    const trim = () => !!this.settings().trim && !this.isTheme;
+    const look = async f => {                   // -> its loudness, if that is new
+      const loud = known(f) === null;
+      if (!loud && !(trim() && !knownQuiet(f))) return null;
+      const m = await measure(f, mine, trim());
+      if (m.quiet) keepQuiet(f, m.quiet);
+      if (loud && m.lufs !== null) keep(f, m.lufs);
+      return loud ? m.lufs : null;
+    };
     this.job = this.job.then(async () => {
       if (!mine()) return;
-      if (known(file) === null) {
-        const l = await measure(file, mine);
-        if (l !== null) { keep(file, l); if (mine()) this.setGain(gainFor(l), true); }
-      }
+      const l = await look(file);
+      if (mine()) { this.quiet = knownQuiet(file); if (l !== null) this.setGain(gainFor(l), true); }
       const t = mine() && this.tracks[this.list.peek(this.settings().mode)];
       if (!t) return;
-      const next = t.file || await t.handle.getFile();
-      if (known(next) !== null) return;
-      const l = await measure(next, mine);
-      if (l !== null) keep(next, l);
+      await look(t.file || await t.handle.getFile());
     }).catch(() => {});
   },
 
@@ -344,9 +369,10 @@ export const Music = {
   seek(to) {
     const len = this.duration();
     if (!len || !Number.isFinite(to)) return;
-    to = Math.max(0, Math.min(len - 0.1, to));
+    const [start, end] = this.ends();
+    to = Math.max(start, Math.min(len - end - 0.1, to));
     if (this.pendingAt !== null || !this.url) this.pendingAt = to;      // not opened yet: it will start there
-    else { this.audio.currentTime = to; this.from = 0; this.soundFrom = to; }
+    else { this.jump(to); this.from = start; }
     this.remember();
     this.emit();
   },
@@ -507,6 +533,8 @@ export const Music = {
     this.picked = null;
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = URL.createObjectURL(file);
+    this.file = file;
+    this.quiet = knownQuiet(file);
     a.src = this.url;
     this.level(file, load);
     a.loop = this.settings().mode === 'one' || this.tracks.length === 1;    // (the theme loops)
@@ -553,6 +581,11 @@ export const Music = {
     if (!MODES.includes(m)) return;
     this.settings().mode = m; Save.write();
     if (this.audio) this.audio.loop = m === 'one' || this.tracks.length === 1;
+    this.emit();
+  },
+  setTrim(on) {
+    this.settings().trim = !!on; Save.write();
+    if (on && this.url && !this.isTheme) this.level(this.file, this.loads);     // look at the song playing now, and the next one
     this.emit();
   },
   setVol(v) {
