@@ -280,7 +280,7 @@ export const ZH = [
   ["Copy the selected prompt (Cmd+C / Ctrl+C). Paste the AI's answer over it later.", '复制选中的提示词（Cmd+C / Ctrl+C）。之后把 AI 的回答粘贴过来盖掉它。'], ['AI prompt copied. Paste it into a chat AI and describe your plane at the end.', 'AI 提示词已复制。粘贴给聊天 AI，在最后描述你的飞机。'],
 
   /* ---------- music ---------- */
-  ['MUSIC', '音乐'], ['Your own songs, played from this device while you fly. Nothing is uploaded.', '飞的时候放你自己的歌，直接从这台设备播放，什么都不上传。'], ['Choose songs', '选择歌曲'], ['Allow', '允许'], ['Allow "{0!}"', '允许“{0}”'],
+  ['MUSIC', '音乐'], ['Your own songs, played from this device. Nothing is uploaded.', '放你自己的歌，直接从这台设备播放，什么都不上传。'], ['Choose songs', '选择歌曲'], ['Allow', '允许'], ['Allow "{0!}"', '允许“{0}”'],
   ['NOW PLAYING', '正在播放'], ['← / →: 5 seconds · A / D: previous / next song', '← / →：前后 5 秒 · A / D：上一首 / 下一首'], ['Repeat one', '单曲循环'], ['In order', '顺序播放'], ['Shuffle', '随机播放'], ['Volume', '音量'],
   ['Skip the silence at the start and end of songs', '跳过歌曲开头和结尾的空白'],
   ['Search songs (Enter plays the first one)', '搜歌（回车播放第一首）'], ['no sound', '没有声音'], ['{0} more: search to find them', '还有 {0} 首，搜索才能找到'], ['No song with that name.', '没有叫这个名字的歌。'],
