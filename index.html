@@ -524,6 +524,13 @@
      the theme there is no list, and the window is as narrow as its controls. */
   #hgMusicBox{width:min(460px,90cqw);max-height:94cqh;box-sizing:border-box;overflow-y:auto} #hgMusicBox.wide{width:min(900px,92cqw)}
   .mCols{display:flex;flex-wrap:wrap;gap:10px 24px} .mLeft,.mRight{flex:1 1 320px;min-width:0} .mRight{flex-direction:column}
+  .mBtns{justify-content:center}
+  /* a little more air between the rows, where the window is tall enough (not on phones) */
+  @media (min-height: 521px) and (min-width: 821px) {
+    #hgMusicBox .shNote{margin-bottom:12px} #hgMusicStatus{margin-top:11px} #hgMusicBox .mLeft .hgHead + #hgMusicNow{margin-top:2px}
+    #hgMusicBox .mSeek{margin-top:11px} #hgMusicBox .mKeys{margin-top:7px} #hgMusicBox .mBtns{margin-top:13px} #hgMusicBox .mModes{margin-top:13px}
+    #hgMusicBox .mCheck{margin:14px 0 12px}
+  }
   #hgMusicFind{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:8px 10px;border-radius:8px;
     border:1px solid rgba(120,200,230,.3);background:rgba(255,255,255,.06);color:var(--ink)}
   #hgMusicList{position:relative;flex:1 1 min(340px,50cqh);min-height:0;overflow-y:auto;margin-top:6px;touch-action:pan-y}
@@ -1025,7 +1032,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-12-23b';
+  window.__EXPECT_BUILD = '2026-12-23c';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.
