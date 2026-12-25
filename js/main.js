@@ -127,7 +127,7 @@ function boomAt(pos, size = 1, vel = null) {
   if (d < 150 * size) shakeT = Math.max(shakeT, 0.06 * size);
 }
 // browsers allow sound only after a click, tap or key press
-for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => Sound.unlock(), { capture: true, passive: true });
+for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, e => Sound.unlock(e), { capture: true, passive: true });
 const hud = new HUD();
 
 let score = 0;

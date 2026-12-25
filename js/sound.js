@@ -1,12 +1,18 @@
 // js/sound.js: every sound in the game, made in the browser with Web Audio (oscillators and noise): nothing to
 // download. Browsers only allow sound after the player has clicked, tapped or pressed a key, so the audio starts on
 // the first of those (unlock). Without Web Audio (or before that first input) every call does nothing.
+// iPhones: when another app plays sound, a call comes in, etc., iOS takes the audio away. Afterwards it often stays silent
+// even though it says it is running, and waking it (resume) does not help. So once that happened (lost), the next touch
+// throws the audio away and makes a new one.
 
 import { Save } from './save.js';
 
 const VOL = 0.55;                 // master volume at 100 %
 let ctx = null, master = null, noise = null, eng = null, nextWarn = 0;
-const running = [];
+const running = [], renewed = [], losing = [];
+
+// iOS and iPadOS (an iPad says it is a Mac, but has a touch screen): every browser there is Safari underneath
+export const isIOS = (n = globalThis.navigator) => !!n && (/iP(hone|ad|od)/.test(n.userAgent || '') || (/Macintosh/.test(n.userAgent || '') && n.maxTouchPoints > 1));
 
 export const Sound = {
   on() { return Save.data.sound !== false; },
@@ -27,11 +33,18 @@ export const Sound = {
   level() { return this.on() ? VOL * this.vol() : 0; },
   applyVol() { if (master) master.gain.setTargetAtTime(this.level(), ctx.currentTime, 0.02); },
   // call from a user input (click / tap / key): creates the audio the first time, wakes it up after that
-  unlock() {
+  // (iOS does not count the start of a touch as an input, and waking the audio then can break it for good: it waits for the end)
+  unlock(e) {
+    const ios = isIOS();
+    if (ios && e && e.type === 'pointerdown') return;
+    const again = ios && !!ctx && (this.lost || ctx.state === 'interrupted');
+    if (again) { ctx.onstatechange = null; try { ctx.close().catch(() => {}); } catch {} ctx = master = noise = eng = null; }
+    this.lost = false;
     if (!ctx) {
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return;
       try { ctx = new AC(); } catch { ctx = null; return; }
+      if (ios) { const c = ctx; c.onstatechange = () => { if (c === ctx && c.state === 'interrupted') this.lose(); }; this.watchReturn(); }
       master = ctx.createGain();
       master.gain.value = this.level();
       master.connect(ctx.destination);
@@ -39,14 +52,28 @@ export const Sound = {
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    this.wokeAt = Date.now();
+    if (again) for (const f of renewed) f();
     if (ctx.state !== 'running') ctx.resume().then(() => { for (const f of running) f(); }).catch(() => {});      // ('suspended', on iPhones also 'interrupted')
     else for (const f of running) f();
   },
-  // for the music on iPhones (music.js): the audio itself, when it last was woken by a touch, and a call when it runs
-  wokeAt: 0,
+  // for the music on iPhones (music.js): the audio itself, and a call when it runs
   context() { return ctx; },
   onRunning(f) { running.push(f); },
+  // iPhone: iOS took the audio away; a new one is made at the next touch
+  lost: false,
+  lose() { if (!this.lost && ctx && isIOS()) { this.lost = true; for (const f of losing) f(); } },
+  onLost(f) { losing.push(f); },
+  onRenewed(f) { renewed.push(f); },
+  // back from another app: does the audio's clock still run?
+  watchReturn() {
+    if (this.watchesReturn || typeof document === 'undefined' || !document.addEventListener) return;
+    this.watchesReturn = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || !ctx) return;
+      const c = ctx, t = c.currentTime;
+      setTimeout(() => { if (c === ctx && !document.hidden && (c.state !== 'running' || c.currentTime === t)) this.lose(); }, 500);
+    });
+  },
   ready() { return !!ctx && ctx.state === 'running'; },
 
   // the cannon: a short crack (n = how many cannons fired, a little louder for more)
