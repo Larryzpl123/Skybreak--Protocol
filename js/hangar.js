@@ -773,7 +773,7 @@ export class Hangar {
     this.$('hgMusicModes').style.display = this.$('hgMusicTrimRow').style.display = Music.isTheme ? 'none' : '';
     this.$('hgMusicTrim').checked = !!s.trim;
     this.$('hgMusicNow').textContent = Music.nowName() || '-';
-    this.$('hgMusicPlay').textContent = Music.playing() ? '\u23f8' : '\u25b6';
+    this.$('hgMusicPlay').classList.toggle('isPlaying', Music.playing());
     for (const id of ['hgMusicPrev', 'hgMusicPlay', 'hgMusicNext']) this.$(id).disabled = !n || (id !== 'hgMusicPlay' && Music.isTheme);
     for (const [id, mode] of Object.entries(MUSIC_MODE_BTN)) this.$(id).classList.toggle('on', mode === s.mode);
     if (document.activeElement !== this.$('hgMusicVol')) this.$('hgMusicVol').value = Math.round(s.vol * 100);

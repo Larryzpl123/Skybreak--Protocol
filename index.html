@@ -526,6 +526,8 @@
   #hgMusicNote{font-size:12.5px;font-weight:600;color:var(--warn);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #hgMusicNote:empty{display:none}
   #hgMusicNow{font-size:15px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mCheck{display:flex;align-items:center;gap:7px;margin:10px 0 2px;font-size:12.5px;color:var(--dim);cursor:pointer} .mCheck input{margin:0}
+  /* the music buttons' signs are drawn: phones show the characters as blue emoji */
+  .mi{width:1.25em;height:1.25em;fill:currentColor;display:block;pointer-events:none} .miPause,.isPlaying > .miPlay{display:none} .isPlaying > .miPause{display:block}
   .mBtns .hgBtn{font-size:15px;padding:6px 14px} .mModes .hgBtn{flex:1}
   .mVolL{font-size:12px;color:var(--dim)} #hgMusicVol{flex:1;accent-color:var(--accent)}
   /* controls on the left, the search and the song list on the right; one under the other where there is no room. With only
@@ -660,7 +662,7 @@
       <div class="pVol"><span>Sound effects</span><input id="pauseSfx" type="range" min="0" max="100" step="1"></div>
       <div class="pVol" id="pmVolRow" style="display:none"><span>Music</span><input id="pmVol" type="range" min="0" max="100" step="1"></div>
       <div id="pauseMusic"><span id="pmName" data-raw></span>
-        <button id="pmPrev" class="hgBtn" title="Previous song">&#9198;</button><button id="pmPlay" class="hgBtn" title="Play / pause">&#9654;</button><button id="pmNext" class="hgBtn" title="Next song">&#9197;</button><button id="pmSource" class="hgBtn"></button></div>
+        <button id="pmPrev" class="hgBtn" title="Previous song"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2.6v14H3zM13.2 5v14L6 12zM21 5v14l-7.2-7z"/></svg></button><button id="pmPlay" class="hgBtn" title="Play / pause"><svg class="mi miPlay" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><svg class="mi miPause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h3.8v14H6.5zM13.7 5h3.8v14h-3.8z"/></svg></button><button id="pmNext" class="hgBtn" title="Next song"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 5H21v14h-2.6zM10.8 5v14l7.2-7zM3 5v14l7.2-7z"/></svg></button><button id="pmSource" class="hgBtn"></button></div>
       <div class="mSeek" id="pmSeekRow" style="display:none"><span id="pmSeekT">0:00</span><input id="pmSeek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Position in the song" disabled><span id="pmSeekD">-:--</span></div>
       <div id="pauseNote"></div>
       <div id="pausePerf"></div>
@@ -960,9 +962,9 @@
     <div class="mSeek"><span id="hgSeekT">0:00</span><input id="hgSeek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Position in the song" disabled><span id="hgSeekD">-:--</span></div>
     <div class="keysOnly mKeys">&larr; / &rarr;: 5 seconds &nbsp;·&nbsp; A / D: previous / next song</div>
     <div class="shRow mBtns">
-      <button id="hgMusicPrev" class="hgBtn" title="Previous song">&#9198;</button>
-      <button id="hgMusicPlay" class="hgBtn" title="Play / pause">&#9654;</button>
-      <button id="hgMusicNext" class="hgBtn" title="Next song">&#9197;</button>
+      <button id="hgMusicPrev" class="hgBtn" title="Previous song"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2.6v14H3zM13.2 5v14L6 12zM21 5v14l-7.2-7z"/></svg></button>
+      <button id="hgMusicPlay" class="hgBtn" title="Play / pause"><svg class="mi miPlay" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><svg class="mi miPause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h3.8v14H6.5zM13.7 5h3.8v14h-3.8z"/></svg></button>
+      <button id="hgMusicNext" class="hgBtn" title="Next song"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 5H21v14h-2.6zM10.8 5v14l7.2-7zM3 5v14l7.2-7z"/></svg></button>
     </div>
     <div class="shRow mModes" id="hgMusicModes">
       <button id="hgMusicOne" class="hgBtn" data-mode="one">Repeat one</button>
@@ -1040,7 +1042,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-12-25c';
+  window.__EXPECT_BUILD = '2026-12-25d';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.

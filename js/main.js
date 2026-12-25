@@ -1418,7 +1418,7 @@ function renderPauseMusic() {
   $('pmVolRow').style.display = $('pmSeekRow').style.display = $('pmKeys').style.display = Music.tracks.length > 0 ? '' : 'none';
   $('pmVol').value = Math.round(Music.settings().vol * 100);
   $('pmName').textContent = Music.nowName() ? '\u266a ' + Music.nowName() : '\u266a';
-  $('pmPlay').textContent = Music.playing() ? '\u23f8' : '\u25b6';
+  $('pmPlay').classList.toggle('isPlaying', Music.playing());
   $('pmPrev').style.display = $('pmNext').style.display = Music.isTheme ? 'none' : '';   // (the theme is one song)
   // switch between the game's theme and the player's own songs without leaving the flight
   const src = $('pmSource'), back = Music.canGoBack();

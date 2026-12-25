@@ -221,6 +221,7 @@ export const Music = {
   fade: 0,                    // timer while the factor is moving
   node: null,                 // iPhone: the way through Web Audio { ctx, gain, tap }
   tries: 0,                   // iPhone: how often the audio was made new without the song moving on since
+  back: false, stale: false,  // iPhone: another app was in front since the last touch / since the audio was made (cameBack)
   plain: false,               // iPhone: Web Audio let us down, so the plain player (its volume is the phone's buttons)
   job: Promise.resolve(),     // songs are measured one after the other
   listeners: [],
@@ -274,7 +275,8 @@ export const Music = {
       if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.remember());
       this.wireMediaKeys();
       if (volumeLocked()) {
-        Sound.onRunning(() => this.route());
+        Sound.onRunning(() => { this.route(); if (this.back) { this.back = false; this.session(true); } });
+        if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden) this.cameBack(); });
         Sound.onRenewed(() => { this.tries++; this.renew(this.tries > 2); });
         Sound.onLost(() => this.emit());
       }
@@ -312,7 +314,19 @@ export const Music = {
     this.watching = setInterval(() => this.watch(), 1000);
   },
   // (Web Audio alone would be muted by the phone's silent switch and stop in the background; music players are not)
-  session() { try { if (navigator.audioSession) navigator.audioSession.type = this.settings().playing ? 'playback' : 'auto'; } catch {} },
+  // again: after another app used the sound, iOS can forget that this is music and keep everything silent, while the song
+  // runs on and every value looks fine (WebKit bug 323104). Setting the same type once more is ignored, so it goes to
+  // another one and back.
+  session(again = false) {
+    try {
+      const s = navigator.audioSession, type = this.settings().playing ? 'playback' : 'auto';
+      if (!s) return;
+      if (again && type === 'playback') { s.type = 'ambient'; setTimeout(() => this.session(), 0); } else s.type = type;
+    } catch {}
+  },
+  // iPhone: back from another app. The page can't tell whether it is silent now, so always: at once, at the next touch,
+  // and Play after a pause makes the audio new.
+  cameBack() { this.back = this.stale = true; this.session(true); },
   // Once a second, while a song should be playing:
   // - it does not move on: iOS took the audio away (Sound.lost: all new at the next touch; when that did not help twice,
   //   the plain player);
@@ -347,6 +361,8 @@ export const Music = {
     old.pause();
     const a = this.ensureAudio();
     this.route(true);
+    this.stale = false;
+    this.session(true);
     this.renewedAt = Date.now();
     if (this.url) {
       this.pendingAt = at;
@@ -640,6 +656,7 @@ export const Music = {
     if (!this.tracks.length) return;
     const a = this.ensureAudio();
     if (this.list.current < 0) { this.play(this.list.next(this.settings().mode)); return; }
+    if (this.node && a.paused && this.stale) Sound.lose();
     if (this.node && Sound.lost) { this.setPlaying(true); Sound.unlock(); return; }      // (from the lock screen)
     if (!a.paused && Date.now() - (this.renewedAt || 0) < 700) return;        // the touch on Play already started it again
     if (!this.url) { this.play(this.list.current, this.position()); return; }   // after a refresh, paused: not opened yet
