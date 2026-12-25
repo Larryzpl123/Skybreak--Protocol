@@ -9,7 +9,7 @@ import { Save } from './save.js';
 
 const VOL = 0.55;                 // master volume at 100 %
 let ctx = null, master = null, noise = null, eng = null, nextWarn = 0;
-const running = [], renewed = [], losing = [];
+const running = [], renewed = [], losing = [], woken = [];
 
 // iOS and iPadOS (an iPad says it is a Mac, but has a touch screen): every browser there is Safari underneath
 export const isIOS = (n = globalThis.navigator) => !!n && (/iP(hone|ad|od)/.test(n.userAgent || '') || (/Macintosh/.test(n.userAgent || '') && n.maxTouchPoints > 1));
@@ -64,14 +64,25 @@ export const Sound = {
   lose() { if (!this.lost && ctx && isIOS()) { this.lost = true; for (const f of losing) f(); } },
   onLost(f) { losing.push(f); },
   onRenewed(f) { renewed.push(f); },
-  // back from another app: does the audio's clock still run?
+  onWoken(f) { woken.push(f); },
+  // back from another app: does the audio's clock still run? If not, try to wake it without a touch. iOS may refuse that
+  // or never answer; then it stays lost, and the next touch makes a new one as before.
   watchReturn() {
     if (this.watchesReturn || typeof document === 'undefined' || !document.addEventListener) return;
     this.watchesReturn = true;
     document.addEventListener('visibilitychange', () => {
       if (document.hidden || !ctx) return;
-      const c = ctx, t = c.currentTime;
-      setTimeout(() => { if (c === ctx && !document.hidden && (c.state !== 'running' || c.currentTime === t)) this.lose(); }, 500);
+      const c = ctx, back = this.backs = (this.backs || 0) + 1;
+      let t = c.currentTime, tries = 0;
+      const look = () => {
+        if (c !== ctx || document.hidden || back !== this.backs) return;
+        if (c.state === 'running' && c.currentTime > t) { this.lost = false; for (const f of woken) f(); return; }
+        this.lose();
+        t = c.currentTime;
+        if (tries++ === 0) try { c.resume().catch(() => {}); } catch {}
+        if (tries < 6) setTimeout(look, 500);
+      };
+      setTimeout(look, 500);
     });
   },
   ready() { return !!ctx && ctx.state === 'running'; },

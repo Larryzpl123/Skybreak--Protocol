@@ -222,6 +222,7 @@ export const Music = {
   node: null,                 // iPhone: the way through Web Audio { ctx, gain, tap }
   tries: 0,                   // iPhone: how often the audio was made new without the song moving on since
   back: false, stale: false,  // iPhone: another app was in front since the last touch / since the audio was made (cameBack)
+  sought: false,              // iPhone: the new player starts where the progress bar was let go
   plain: false,               // iPhone: Web Audio let us down, so the plain player (its volume is the phone's buttons)
   job: Promise.resolve(),     // songs are measured one after the other
   listeners: [],
@@ -254,9 +255,11 @@ export const Music = {
       const t = this.tracks[this.list.current];
       if (t) this.len = { path: t.path, secs: Number.isFinite(a.duration) ? a.duration : 0 };
       const at = this.pendingAt || 0;
-      this.from = Math.max(at > 0 && !(at > a.duration - 2) ? at : 0, this.ends()[0]);
-      if (this.from) a.currentTime = this.from;
-      this.soundFrom = this.from;
+      const to = Math.max(at > 0 && (this.sought || !(at > a.duration - 2)) ? at : 0, this.ends()[0]);
+      if (to) a.currentTime = to;
+      this.soundFrom = to;
+      this.from = this.sought ? this.ends()[0] : to;
+      this.sought = false;
       this.pendingAt = null;
       this.emit();
     };
@@ -279,6 +282,10 @@ export const Music = {
         if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden) this.cameBack(); });
         Sound.onRenewed(() => { this.tries++; this.renew(this.tries > 2); });
         Sound.onLost(() => this.emit());
+        Sound.onWoken(() => {                    // back from another app, and the audio runs: go on without a touch, if iOS lets us
+          if (this.settings().playing && this.url && this.audio && this.audio.paused) this.audio.play().catch(() => this.waitForInput());
+          this.emit();
+        });
       }
     }
     this.route();
@@ -350,24 +357,25 @@ export const Music = {
     } else if (n.stuck >= 2) Sound.lose();
   },
   // A new player that goes on where this one is (one that went through Web Audio never leaves it, so it can't be kept).
-  // plain: without Web Audio
-  renew(plain = false) {
+  // plain: without Web Audio; to: at another place (seek)
+  renew(plain = false, to = null) {
     const old = this.audio;
     if (!old) return;
-    const at = this.pendingAt !== null ? this.pendingAt : old.currentTime;
+    const at = to !== null ? to : this.pendingAt !== null ? this.pendingAt : old.currentTime;
     clearInterval(this.watching);
+    if (this.node) try { this.node.gain.disconnect(); } catch {}      // (what it still had in store)
     this.plain = plain; this.node = null; this.audio = null;
     for (const k of ['onended', 'onerror', 'onplaying', 'onpause', 'onloadedmetadata', 'ontimeupdate']) old[k] = null;
     old.pause();
     const a = this.ensureAudio();
     this.route(true);
-    this.stale = false;
-    this.session(true);
-    this.renewedAt = Date.now();
+    this.sought = to !== null;
+    if (!this.sought) { this.stale = false; this.session(true); this.renewedAt = Date.now(); }
     if (this.url) {
       this.pendingAt = at;
       a.src = this.url; a.loop = old.loop;
       if (this.settings().playing) a.play().catch(() => this.waitForInput());
+      try { old.removeAttribute('src'); old.load(); } catch {}      // (iPhones keep few players)
     }
     if (plain && this.onSkip) this.onSkip("Use the phone's buttons for the music volume: the slider stopped working");
     this.emit();
@@ -462,13 +470,16 @@ export const Music = {
     const t = this.tracks[this.list.current];
     return t && this.len.path === t.path ? this.len.secs : 0;
   },
-  // jump to a place in the current song (playing or paused)
+  // jump to a place in the current song (playing or paused). iPhone: a player that goes through Web Audio first plays on
+  // from its old place for a few seconds (WebKit bug 294248), so a new one starts there. (A new one may only play after a
+  // touch: from a controller the old one jumps.)
   seek(to) {
     const len = this.duration();
     if (!len || !Number.isFinite(to)) return;
     const [start, end] = this.ends();
     to = Math.max(start, Math.min(len - end - 0.1, to));
     if (this.pendingAt !== null || !this.url) this.pendingAt = to;      // not opened yet: it will start there
+    else if (this.node && !Sound.lost && (!navigator.userActivation || navigator.userActivation.isActive)) this.renew(false, to);
     else { this.jump(to); this.from = start; }
     this.remember();
     this.emit();
@@ -618,7 +629,7 @@ export const Music = {
     const a = this.ensureAudio();
     if (!t || !a) return;
     const load = ++this.loads;
-    this.pendingAt = at;
+    this.pendingAt = at; this.sought = false;
     this.remember();
     let file = t.file;
     if (!file && t.handle) { try { file = await t.handle.getFile(); } catch { file = null; } }
