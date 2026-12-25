@@ -205,15 +205,24 @@ export class TouchControls {
     this.refresh();
   }
 
-  // the game is drawn upside down for the way the phone is held: turn it round. On iPhone this also asks for the
-  // motion sensor once, so from then on the game follows the phone by itself.
+  // The game may be drawn upside down for the way the phone is held: turn it round. On iPhone the first press asks for
+  // the motion sensor; if that can tell which way is up it decides (nothing moves when the game already is the right way
+  // up), and from then on the game follows the phone by itself. Without it, each press turns the game by hand.
   async flipScreen() {
-    View.flip(true);
     const DOE = typeof DeviceOrientationEvent !== 'undefined' ? DeviceOrientationEvent : null;
+    let side = null;
     if (DOE && typeof DOE.requestPermission === 'function' && !this.askedMotion) {
       this.askedMotion = true;
-      try { await DOE.requestPermission(); } catch {}
+      try {
+        if (await DOE.requestPermission() === 'granted') {
+          for (let i = 0; i < 10 && !View.sensor; i++) await new Promise(r => setTimeout(r, 50));      // its first reading
+          if (View.sensor && this.up) side = sideFromUp(this.up);
+        }
+      } catch {}
     }
+    if (side === null) View.flip(true);
+    else { View.side = side; View.update(true); }
+    if (View.onChange) View.onChange();              // (the button goes away once the sensor works)
     this.refresh();
   }
 
