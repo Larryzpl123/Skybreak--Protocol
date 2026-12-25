@@ -460,6 +460,14 @@
   .hgSel{font:inherit;font-size:12.5px;padding:6px 8px;border-radius:8px;cursor:pointer;
     background:rgba(255,255,255,.07);color:var(--ink);border:1px solid rgba(120,200,230,.2)}
   .hgSel option{background:#16202b;color:var(--ink)}
+  /* drawn turned: turned.js opens these lists itself (the browser's own would lie on its side) */
+  #app.turned select{pointer-events:none}
+  .tMenu{position:absolute;inset:0;z-index:9;pointer-events:auto;cursor:pointer}
+  .tList{position:absolute;max-width:min(340px,80cqw);overflow-y:auto;touch-action:none;padding:4px;border-radius:12px;background:#111a24;
+    border:1px solid rgba(120,200,230,.3);box-shadow:0 12px 36px rgba(0,0,0,.45)}
+  .tOpt{display:block;width:100%;font:inherit;font-size:13.5px;text-align:left;padding:9px 14px;border:0;border-radius:8px;background:none;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tOpt.on{color:var(--accent);font-weight:700;background:rgba(102,255,204,.1)}
+  #hangar.light .tList{background:#fbfdff;border-color:rgba(30,60,90,.2)} #hangar.light .tOpt.on{background:rgba(8,145,106,.1)}
   .hgMineBtns{display:flex;gap:5px;margin-top:6px}
   .hgMineBtns .hgBtn{flex:1 1 auto;padding:5px 4px;font-size:11.5px;white-space:nowrap}
   #hgSaveWhere{margin-top:7px;font-size:11px;color:var(--dim);line-height:1.45}
@@ -1032,7 +1040,7 @@
   background:rgba(180,30,30,.95);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:pre-wrap"></div>
 </div><!-- #app -->
 <script>
-  window.__EXPECT_BUILD = '2026-12-23d';
+  window.__EXPECT_BUILD = '2026-12-25a';
   // A cached old page (a home-screen app kept one for days, and its runs had no take-off tickets): ask the server
   // for the current page, and if it is a newer version, open that. ?b=... is a new address, so nothing cached is
   // reused; it reloads at most once per version and never goes back to an older one.
@@ -1095,7 +1103,7 @@
   (function () {
     var MODULES = ['main', 'config', 'terrain', 'plane', 'weapons', 'enemies', 'waves', 'hud', 'hangar',
                    'parts', 'spec', 'partMesh', 'struts', 'pick', 'blueprint', 'save', 'powerups', 'tutorial', 'leaderboard', 'weather', 'maps', 'touch', 'gamepad',
-                   'net', 'coop', 'lobby', 'view', 'versus', 'share', 'ladder', 'autopilot', 'planetest', 'duel', 'rand', 'quality', 'sound', 'effects', 'sky', 'aiprompt', 'presettests', 'music', 'seekbar', 'loudness', 'wingman', 'i18n', 'zh'];
+                   'net', 'coop', 'lobby', 'view', 'versus', 'share', 'ladder', 'autopilot', 'planetest', 'duel', 'rand', 'quality', 'sound', 'effects', 'sky', 'aiprompt', 'presettests', 'music', 'seekbar', 'loudness', 'wingman', 'i18n', 'zh', 'turned'];
     var imports = { three: 'https://unpkg.com/three@0.169.0/build/three.module.js' };
     MODULES.forEach(function (m) {
       imports['./js/' + m + '.js'] = './js/' + m + '.js?v=' + window.__EXPECT_BUILD;

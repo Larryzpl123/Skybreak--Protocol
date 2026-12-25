@@ -14,6 +14,8 @@
 // After a refresh the same song goes on where it was: this browser's storage keeps which song, how far in, and the last
 // few before it (NOW_KEY; not in save.txt and never sent anywhere). .mp4 videos work too: only their sound is played.
 // Every song is played about equally loud (loudness.js): the player's volume times a factor for the song.
+// iPhones and iPads ignore an <audio>'s volume, so there the sound goes through Web Audio, which has a volume of its own
+// (route). If that falls silent (iOS can lose it in the background), the music goes back to the plain player (unroute).
 // Skip silence (settings().trim, a check box): the player's songs start at their first sound and end after their last one.
 // Until the player picks their own songs, the game's own theme plays (music/theme.mp3, made by music/theme.js), on a
 // loop. Once they pick their own, those are remembered (settings().src = 'mine'); while a remembered folder can't be
@@ -21,6 +23,7 @@
 // keeps the player's songs: My songs goes back to them (same visit: as they were; after a refresh: Chrome's folder).
 
 import { Save } from './save.js';
+import { Sound } from './sound.js';
 import { gainFor, measure, known, keep, knownQuiet, keepQuiet, canMeasure } from './loudness.js';
 
 export const AUDIO_EXT = /\.(mp3|mp4|m4a|aac|wav|ogg|oga|opus|flac|webm)$/i;
@@ -186,6 +189,9 @@ async function scanDir(dir, out, onFound, depth = 0, path = '') {
   }
 }
 
+// iOS and iPadOS (an iPad says it is a Mac, but has a touch screen): every browser there is Safari underneath
+export const volumeLocked = (n = globalThis.navigator) => !!n && (/iP(hone|ad|od)/.test(n.userAgent || '') || (/Macintosh/.test(n.userAgent || '') && n.maxTouchPoints > 1));
+
 export const Music = {
   tracks: [],                 // [{ name, path, file? , handle? }]
   list: new Playlist(),
@@ -214,6 +220,8 @@ export const Music = {
   file: null,                 // the file playing now
   quiet: null,                // the silence at its start and end, in seconds: [start, end]; null = not measured (yet)
   fade: 0,                    // timer while the factor is moving
+  node: null,                 // iPhone: the way through Web Audio { ctx, gain, tap }
+  plain: false,               // iPhone: Web Audio let us down, so the plain player (its volume is the phone's buttons)
   job: Promise.resolve(),     // songs are measured one after the other
   listeners: [],
   tickers: [],
@@ -261,8 +269,16 @@ export const Music = {
       const t = this.tracks[this.list.current];
       if (t && this.pendingAt === null && a.currentTime - this.soundFrom > 2 && a.webkitAudioDecodedByteCount === 0 && /\.(mp4|m4a|webm)$/i.test(t.path)) this.skipSilent(t);
     };
-    if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.remember());
-    this.wireMediaKeys();
+    if (!this.wired) {
+      this.wired = true;
+      if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.remember());
+      this.wireMediaKeys();
+      if (volumeLocked()) {
+        Sound.onRunning(() => this.route());
+        if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden) this.shownAt = Date.now(); });
+      }
+    }
+    this.route();
     return a;
   },
 
@@ -279,6 +295,51 @@ export const Music = {
     else if (end && a.currentTime >= this.duration() - end) { if (a.loop) this.jump(start); else a.onended(); }
   },
   jump(to) { this.audio.currentTime = this.soundFrom = to; },
+
+  // iPhone: send the sound through Web Audio, as soon as that runs (it needs a touch first)
+  route() {
+    const ctx = Sound.context();
+    if (this.node || this.plain || !this.audio || !volumeLocked() || !ctx || ctx.state !== 'running') return;
+    this.session();
+    try {
+      const src = ctx.createMediaElementSource(this.audio), gain = ctx.createGain(), tap = ctx.createAnalyser();
+      src.connect(tap); tap.connect(gain); gain.connect(ctx.destination);
+      this.node = { ctx, gain, tap, heard: new Float32Array(tap.fftSize), t: 0, bad: 0 };
+    } catch { this.plain = true; return; }
+    this.applyVol();
+    this.watching = setInterval(() => this.watch(), 1000);
+  },
+  // (Web Audio alone would be muted by the phone's silent switch and stop in the background; music players are not)
+  session() { try { if (navigator.audioSession) navigator.audioSession.type = this.settings().playing ? 'playback' : 'auto'; } catch {} },
+  // once a second: does anything still come through? No for 8 s (not counting the silence at the song's ends) = back to
+  // the plain player
+  watch() {
+    const n = this.node, a = this.audio;
+    if (!n || a.paused || this.pendingAt !== null || (typeof document !== 'undefined' && document.hidden)) { if (n) n.bad = 0; return; }
+    let silent;
+    if (n.ctx.state !== 'running') silent = Sound.wokeAt > (this.shownAt || 0) && Date.now() - Sound.wokeAt > 1500;   // (touched, and it still sleeps)
+    else {
+      n.tap.getFloatTimeDomainData(n.heard);
+      const t = a.currentTime, [start, end] = this.quiet || [30, 30];
+      silent = t > n.t && t > start + 1 && t < this.duration() - end - 1 && n.heard.every(x => x === 0);
+    }
+    n.t = a.currentTime;
+    n.bad = silent ? n.bad + 1 : 0;
+    if (n.bad >= 8) this.unroute();
+  },
+  unroute() {
+    const old = this.audio, at = old.currentTime, on = !old.paused;
+    clearInterval(this.watching);
+    this.plain = true; this.node = null; this.audio = null;      // (a player that went through Web Audio once never leaves it: a new one)
+    for (const k of ['onended', 'onerror', 'onplaying', 'onpause', 'onloadedmetadata', 'ontimeupdate']) old[k] = null;
+    old.pause();
+    const a = this.ensureAudio();
+    this.pendingAt = at;
+    a.src = this.url; a.loop = old.loop;
+    if (on) a.play().catch(() => this.waitForInput());
+    if (this.onSkip) this.onSkip("Use the phone's buttons for the music volume: the slider stopped working");
+    this.emit();
+  },
 
   // on past a file that can't play, the way the last skip went
   goOn() {
@@ -321,7 +382,11 @@ export const Music = {
   },
 
   // the volume: the player's times the song's factor. (It can't go over 1, so near 100 % a very quiet song stays quieter.)
-  applyVol() { if (this.audio) this.audio.volume = Math.max(0, Math.min(1, this.settings().vol * this.gain)); },
+  applyVol() {
+    const v = Math.max(0, Math.min(1, this.settings().vol * this.gain));
+    if (this.node) this.node.gain.gain.value = v;
+    else if (this.audio) this.audio.volume = v;
+  },
   setGain(to, smooth = false) {
     clearInterval(this.fade);
     if (!smooth || !this.playing()) { this.gain = to; this.applyVol(); return; }
@@ -339,7 +404,7 @@ export const Music = {
     if (!canMeasure()) return;
     const mine = () => load === this.loads;
     this.setGain(gainFor(known(file)));
-    const trim = () => !!this.settings().trim && !this.isTheme;
+    const trim = () => !!this.settings().trim && !this.isTheme || volumeLocked();      // (iPhone: watch() has to know, too)
     const look = async f => {                   // -> its loudness, if that is new
       const loud = known(f) === null;
       if (!loud && !(trim() && !knownQuiet(f))) return null;
@@ -554,7 +619,7 @@ export const Music = {
     };
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, go, true);
   },
-  setPlaying(on) { if (this.settings().playing !== on) { this.settings().playing = on; Save.write(); } },
+  setPlaying(on) { if (this.settings().playing !== on) { this.settings().playing = on; Save.write(); } if (this.node) this.session(); },
   toggle() {
     if (!this.tracks.length) return;
     const a = this.ensureAudio();

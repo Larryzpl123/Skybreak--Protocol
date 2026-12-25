@@ -105,7 +105,7 @@ export function installTurnedScroll(doc = globalThis.document) {
   const stopGlide = () => { if (glide) { cancelAnimationFrame(glide); glide = null; } };
   doc.addEventListener('touchstart', e => {
     stopGlide();
-    if (!View.rot || e.touches.length !== 1) { drag = null; return; }
+    if (!View.rot || e.touches.length !== 1 || e.target.type === 'range') { drag = null; return; }      // (sliders: turned.js)
     const el = scroller(e.target);
     if (!el) { drag = null; return; }
     const p = View.toView(e.touches[0].clientX, e.touches[0].clientY);

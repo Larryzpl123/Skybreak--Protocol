@@ -6,6 +6,7 @@ import { Save } from './save.js';
 
 const VOL = 0.55;                 // master volume at 100 %
 let ctx = null, master = null, noise = null, eng = null, nextWarn = 0;
+const running = [];
 
 export const Sound = {
   on() { return Save.data.sound !== false; },
@@ -38,8 +39,14 @@ export const Sound = {
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    this.wokeAt = Date.now();
+    if (ctx.state !== 'running') ctx.resume().then(() => { for (const f of running) f(); }).catch(() => {});      // ('suspended', on iPhones also 'interrupted')
+    else for (const f of running) f();
   },
+  // for the music on iPhones (music.js): the audio itself, when it last was woken by a touch, and a call when it runs
+  wokeAt: 0,
+  context() { return ctx; },
+  onRunning(f) { running.push(f); },
   ready() { return !!ctx && ctx.state === 'running'; },
 
   // the cannon: a short crack (n = how many cannons fired, a little louder for more)

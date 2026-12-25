@@ -283,6 +283,7 @@ export const ZH = [
   ['MUSIC', '音乐'], ['Your own songs, played from this device. Nothing is uploaded.', '放你自己的歌，直接从这台设备播放，什么都不上传。'], ['Choose songs', '选择歌曲'], ['Allow', '允许'], ['Allow "{0!}"', '允许“{0}”'],
   ['NOW PLAYING', '正在播放'], ['← / →: 5 seconds · A / D: previous / next song', '← / →：前后 5 秒 · A / D：上一首 / 下一首'], ['Repeat one', '单曲循环'], ['In order', '顺序播放'], ['Shuffle', '随机播放'], ['Volume', '音量'],
   ['Skip the silence at the start and end of songs', '跳过歌曲开头和结尾的空白'],
+  ["Use the phone's buttons for the music volume: the slider stopped working", '音乐音量请用手机侧键调：滑条失灵了'],
   ['Search songs (Enter plays the first one)', '搜歌（回车播放第一首）'], ['no sound', '没有声音'], ['{0} more: search to find them', '还有 {0} 首，搜索才能找到'], ['No song with that name.', '没有叫这个名字的歌。'],
   ['{0} song{1} from "{2!}"', '“{2}”里的 {0} 首歌'], ['{0#} songs', '{0} 首歌'], ['{0#} song', '{0} 首歌'], ['The first {0} song{1} from "{2!}"', '“{2}”里的前 {0} 首歌'], ['The first {0} songs', '前 {0} 首歌'],
   ["Playing the game's own theme. My songs goes back to yours.", '正在放游戏主题曲。按“我的歌”回到你自己的歌。'], ["Playing the game's own theme. Choose a folder or songs to play your own music instead (it is remembered).", '正在放游戏主题曲。选一个文件夹或几首歌，就改放你自己的（会记住）。'],

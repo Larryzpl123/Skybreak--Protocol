@@ -418,6 +418,7 @@ js/sound.js       all sound (Web Audio, generated in the browser)
 js/music.js       background music player (local files, playlists, next/prev, media keys)
 music/theme.mp3   the game's theme
 js/seekbar.js     the song's progress bar and the music keys
+js/turned.js      menus and sliders when the game is drawn sideways on a phone locked to portrait
 js/i18n.js        the Chinese interface: finds each text on the page in js/zh.js
 js/zh.js          the Chinese texts
 js/loudness.js    measures how loud a song is, to even them out, and finds the silence at its ends

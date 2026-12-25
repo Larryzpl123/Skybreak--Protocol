@@ -33,6 +33,7 @@ import { Net } from './net.js';
 import { Coop } from './coop.js';
 import { Lobby } from './lobby.js';
 import { View, installTurnedScroll } from './view.js';
+import { installTurnedControls } from './turned.js';
 import { standings } from './versus.js';
 import { Duelist, Ladder, ladderMap } from './ladder.js';
 import { Music } from './music.js';
@@ -49,7 +50,7 @@ scene.fog = new THREE.Fog(0x8fc6e8, CFG.world.fogNear, CFG.world.fogFar);
 
 const TOUCH = isTouch();
 View.update(TOUCH);                     // a portrait-locked phone gets the game drawn sideways (js/view.js)
-if (TOUCH) installTurnedScroll();        // ...and then its lists scroll in the game's directions
+if (TOUCH) { installTurnedScroll(); installTurnedControls(); }      // ...and then its lists, menus and sliders work in the game's directions
 const camera = new THREE.PerspectiveCamera(CFG.camera.fov, View.w / View.h, 1, 12000);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, canvas: document.getElementById('gl') });
