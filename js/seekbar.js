@@ -30,7 +30,7 @@ export function wireSeek(bar, nowEl, endEl) {
     if (!dragging) return;
     const same = dragging === song();                   // (the next song may have started during the drag)
     dragging = null;
-    if (same) Music.seek(+bar.value, true); else render();
+    if (same) Music.seek(+bar.value); else render();
   };
   bar.oninput = () => { if (!dragging) dragging = song(); show(+bar.value); };
   bar.onchange = commit;

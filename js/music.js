@@ -222,7 +222,8 @@ export const Music = {
   node: null,                 // iPhone: the way through Web Audio { ctx, gain, tap }
   tries: 0,                   // iPhone: how often the audio was made new without the song moving on since
   back: false, stale: false,  // iPhone: another app was in front since the last touch / since the audio was made (cameBack)
-  sought: false,              // iPhone: the new player starts where the progress bar was let go
+  sought: false,              // iPhone: the song was opened again to start where the progress bar was let go (reopen)
+  noLength: false,            // the browser does not know how long the song is yet (lateLength)
   hushed: false, hushT: 0,    // iPhone: silent while the song jumps (hush)
   plain: false,               // iPhone: Web Audio let us down, so the plain player (its volume is the phone's buttons)
   job: Promise.resolve(),     // songs are measured one after the other
@@ -251,9 +252,12 @@ export const Music = {
       this.goOn();
     };
     a.onseeked = () => this.land();
+    a.ondurationchange = () => this.lateLength();
     a.onplaying = () => { this.fails = 0; this.emit(); };
     a.onpause = () => { this.remember(); this.emit(); };
     a.onloadedmetadata = () => {                // go to where the song was before a refresh
+      this.noLength = a.duration === 0;         // not known yet: a jump would land on 0:00 (lateLength)
+      if (this.noLength) return;
       const t = this.tracks[this.list.current];
       if (t) this.len = { path: t.path, secs: Number.isFinite(a.duration) ? a.duration : 0 };
       const at = this.pendingAt || 0;
@@ -266,6 +270,7 @@ export const Music = {
       this.emit();
     };
     a.ontimeupdate = () => {
+      this.lateLength();
       this.skipSilence();
       if (this.pendingAt === null) { this.from = Math.min(this.from, a.currentTime); this.soundFrom = Math.min(this.soundFrom, a.currentTime); }
       for (const f of this.tickers) { try { f(); } catch {} }
@@ -293,6 +298,9 @@ export const Music = {
     this.route();
     return a;
   },
+
+  // some browsers know the length only later, and do not always say so
+  lateLength() { const a = this.audio; if (this.noLength && a.duration > 0) a.onloadedmetadata(); },
 
   // Skip silence: how much to leave out at the start and the end of this song
   ends() {
@@ -368,21 +376,22 @@ export const Music = {
     } else if (n.stuck >= 2) Sound.lose();
   },
   // A new player that goes on where this one is (one that went through Web Audio never leaves it, so it can't be kept).
-  // plain: without Web Audio; to: at another place (seek)
-  renew(plain = false, to = null) {
+  // plain: without Web Audio
+  renew(plain = false) {
     const old = this.audio;
     if (!old) return;
-    const at = to !== null ? to : this.pendingAt !== null ? this.pendingAt : old.currentTime;
+    const at = this.pendingAt !== null ? this.pendingAt : old.currentTime;
     clearInterval(this.watching);
     if (this.node) try { this.node.gain.disconnect(); } catch {}      // (what it still had in store)
     this.plain = plain; this.node = null; this.audio = null;
-    for (const k of ['onended', 'onerror', 'onseeked', 'onplaying', 'onpause', 'onloadedmetadata', 'ontimeupdate']) old[k] = null;
+    for (const k of ['onended', 'onerror', 'onseeked', 'ondurationchange', 'onplaying', 'onpause', 'onloadedmetadata', 'ontimeupdate']) old[k] = null;
     old.pause();
     const a = this.ensureAudio();
     this.route(true);
     this.hush();                                // (it runs from 0:00 until it knows the song and can jump)
-    this.sought = to !== null;
-    if (!this.sought) { this.stale = false; this.session(true); this.renewedAt = Date.now(); }
+    this.sought = this.noLength = this.stale = false;
+    this.session(true);
+    this.renewedAt = Date.now();
     if (this.url) {
       this.pendingAt = at;
       a.src = this.url; a.loop = old.loop;
@@ -391,6 +400,17 @@ export const Music = {
     }
     if (plain && this.onSkip) this.onSkip("Use the phone's buttons for the music volume: the slider stopped working");
     this.emit();
+  },
+
+  // The same player opens the same song again, at another place: that empties what it had in store. Not a new player: an
+  // iPhone lets one play only after a tap, and the end of a drag is none. This one may, as when the next song starts.
+  reopen(at) {
+    const a = this.audio, on = this.settings().playing, n = this.opens = (this.opens || 0) + 1;
+    this.hush();                                // (it runs from 0:00 until it knows the song and can jump)
+    this.sought = true; this.noLength = false;
+    this.pendingAt = at;
+    a.src = this.url;
+    if (on) a.play().catch(() => { if (n === this.opens && a.src === this.url) this.waitForInput(); });
   },
 
   // on past a file that can't play, the way the last skip went
@@ -483,17 +503,15 @@ export const Music = {
     return t && this.len.path === t.path ? this.len.secs : 0;
   },
   // jump to a place in the current song (playing or paused). iPhone: a player that goes through Web Audio first plays on
-  // from its old place for a while (WebKit bug 294248). So for the progress bar (touched: a touch that lets go of it) a new
-  // one starts there; one made without a touch may not play, so otherwise the old one jumps. (Not decided by
-  // navigator.userActivation: on iPhones the end of a drag may start sound, but does not count there.) Silent till it is there.
-  seek(to, touched = false) {
+  // from its old place for a while (WebKit bug 294248), so it opens the song again and starts there (reopen).
+  seek(to) {
     const len = this.duration();
     if (!len || !Number.isFinite(to)) return;
     const [start, end] = this.ends();
     to = Math.max(start, Math.min(len - end - 0.1, to));
     if (this.pendingAt !== null || !this.url) this.pendingAt = to;      // not opened yet: it will start there
-    else if (touched && this.node && !Sound.lost) this.renew(false, to);
-    else { this.hush(); this.jump(to); this.from = start; }
+    else if (this.node && !Sound.lost) this.reopen(to);
+    else { this.jump(to); this.from = start; }
     this.remember();
     this.emit();
   },
@@ -642,7 +660,7 @@ export const Music = {
     const a = this.ensureAudio();
     if (!t || !a) return;
     const load = ++this.loads;
-    this.pendingAt = at; this.sought = false;
+    this.pendingAt = at; this.sought = this.noLength = false;
     this.remember();
     let file = t.file;
     if (!file && t.handle) { try { file = await t.handle.getFile(); } catch { file = null; } }
@@ -671,7 +689,7 @@ export const Music = {
       if (e && e.target && e.target.closest && e.target.closest('#hgMusicPrev,#hgMusicPlay,#hgMusicNext,#hgMusicList,#pmPrev,#pmPlay,#pmNext')) return;
       this.waiting = false;
       for (const ev of ['pointerdown', 'keydown', 'touchend']) removeEventListener(ev, go, true);
-      if (this.settings().playing && this.audio && this.audio.paused) this.audio.play().catch(() => {});
+      if (this.settings().playing && this.audio && this.audio.paused) this.audio.play().catch(() => this.waitForInput());      // (iPhones: not yet when a finger goes down)
     };
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, go, true);
   },
