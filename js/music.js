@@ -223,6 +223,7 @@ export const Music = {
   tries: 0,                   // iPhone: how often the audio was made new without the song moving on since
   back: false, stale: false,  // iPhone: another app was in front since the last touch / since the audio was made (cameBack)
   sought: false,              // iPhone: the new player starts where the progress bar was let go
+  hushed: false, hushT: 0,    // iPhone: silent while the song jumps (hush)
   plain: false,               // iPhone: Web Audio let us down, so the plain player (its volume is the phone's buttons)
   job: Promise.resolve(),     // songs are measured one after the other
   listeners: [],
@@ -249,6 +250,7 @@ export const Music = {
       if (++this.fails >= Math.min(this.tracks.length, 8)) { this.fails = 0; this.emit(); return; }
       this.goOn();
     };
+    a.onseeked = () => this.land();
     a.onplaying = () => { this.fails = 0; this.emit(); };
     a.onpause = () => { this.remember(); this.emit(); };
     a.onloadedmetadata = () => {                // go to where the song was before a refresh
@@ -256,7 +258,7 @@ export const Music = {
       if (t) this.len = { path: t.path, secs: Number.isFinite(a.duration) ? a.duration : 0 };
       const at = this.pendingAt || 0;
       const to = Math.max(at > 0 && (this.sought || !(at > a.duration - 2)) ? at : 0, this.ends()[0]);
-      if (to) a.currentTime = to;
+      if (to) a.currentTime = to; else this.land();
       this.soundFrom = to;
       this.from = this.sought ? this.ends()[0] : to;
       this.sought = false;
@@ -305,6 +307,15 @@ export const Music = {
     else if (end && a.currentTime >= this.duration() - end) { if (a.loop) this.jump(start); else a.onended(); }
   },
   jump(to) { this.audio.currentTime = this.soundFrom = to; },
+  // iPhone: no sound until the jump has landed (land) and what was still in store is through
+  hush() {
+    if (!this.node) return;
+    clearTimeout(this.hushT);
+    this.hushed = true; this.applyVol();
+    this.hushT = setTimeout(() => this.unhush(), 2000);      // (whatever happens)
+  },
+  land() { if (this.hushed) { clearTimeout(this.hushT); this.hushT = setTimeout(() => this.unhush(), 300); } },
+  unhush() { clearTimeout(this.hushT); this.hushed = false; this.applyVol(); },
 
   // iPhone: send the sound through Web Audio, as soon as that runs (it needs a touch first; now: do not wait for it)
   route(now = false) {
@@ -365,10 +376,11 @@ export const Music = {
     clearInterval(this.watching);
     if (this.node) try { this.node.gain.disconnect(); } catch {}      // (what it still had in store)
     this.plain = plain; this.node = null; this.audio = null;
-    for (const k of ['onended', 'onerror', 'onplaying', 'onpause', 'onloadedmetadata', 'ontimeupdate']) old[k] = null;
+    for (const k of ['onended', 'onerror', 'onseeked', 'onplaying', 'onpause', 'onloadedmetadata', 'ontimeupdate']) old[k] = null;
     old.pause();
     const a = this.ensureAudio();
     this.route(true);
+    this.hush();                                // (it runs from 0:00 until it knows the song and can jump)
     this.sought = to !== null;
     if (!this.sought) { this.stale = false; this.session(true); this.renewedAt = Date.now(); }
     if (this.url) {
@@ -424,7 +436,7 @@ export const Music = {
   // the volume: the player's times the song's factor. (It can't go over 1, so near 100 % a very quiet song stays quieter.)
   applyVol() {
     const v = Math.max(0, Math.min(1, this.settings().vol * this.gain));
-    if (this.node) this.node.gain.gain.value = v;
+    if (this.node) this.node.gain.gain.value = this.hushed ? 0 : v;
     else if (this.audio) this.audio.volume = v;
   },
   setGain(to, smooth = false) {
@@ -471,16 +483,17 @@ export const Music = {
     return t && this.len.path === t.path ? this.len.secs : 0;
   },
   // jump to a place in the current song (playing or paused). iPhone: a player that goes through Web Audio first plays on
-  // from its old place for a few seconds (WebKit bug 294248), so a new one starts there. (A new one may only play after a
-  // touch: from a controller the old one jumps.)
-  seek(to) {
+  // from its old place for a while (WebKit bug 294248). So for the progress bar (touched: a touch that lets go of it) a new
+  // one starts there; one made without a touch may not play, so otherwise the old one jumps. (Not decided by
+  // navigator.userActivation: on iPhones the end of a drag may start sound, but does not count there.) Silent till it is there.
+  seek(to, touched = false) {
     const len = this.duration();
     if (!len || !Number.isFinite(to)) return;
     const [start, end] = this.ends();
     to = Math.max(start, Math.min(len - end - 0.1, to));
     if (this.pendingAt !== null || !this.url) this.pendingAt = to;      // not opened yet: it will start there
-    else if (this.node && !Sound.lost && (!navigator.userActivation || navigator.userActivation.isActive)) this.renew(false, to);
-    else { this.jump(to); this.from = start; }
+    else if (touched && this.node && !Sound.lost) this.renew(false, to);
+    else { this.hush(); this.jump(to); this.from = start; }
     this.remember();
     this.emit();
   },
